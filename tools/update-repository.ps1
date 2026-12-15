@@ -49,29 +49,76 @@ $zipInfo = Get-Item -LiteralPath $zipPath
 $checksum = (Get-FileHash -LiteralPath $zipPath -Algorithm MD5).Hash.ToLowerInvariant()
 $timestamp = $zipInfo.LastWriteTimeUtc.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", [System.Globalization.CultureInfo]::InvariantCulture)
 
-$description = 'Dims Govee lights over the local network (Govee LAN API) while a selected Jellyfin user is playing, and restores the previous brightness when playback pauses or stops. Each rule can optionally be limited to one Jellyfin client, for example a bedroom TV. The configuration page is available in English and Danish. No cloud account or API key is required.'
-$overview = 'Playback-aware local Govee LAN dimming for Jellyfin 12.'
-$changelog = 'First release for Jellyfin Server 12.x. Adds local Govee LAN dimming, optional per-rule Jellyfin device filtering, and an English/Danish configuration page.'
+$guid = '6f1c1a2e-4b0d-45c8-9e57-3e2d8a7b9c10'
+$description = 'Controls Govee lights over the local network (Govee LAN API) while a selected Jellyfin user is playing. Rules can dim, set a color, activate a locally supported scene, or turn the device off, and restore the previous state when playback pauses or stops. Each rule can optionally be limited to one Jellyfin client. Local scenes are experimental; separate H1310 zones and the full Govee Home scene library require cloud or BLE. The configuration page is available in English and Danish. No cloud account or API key is required.'
+$overview = 'Playback-aware local Govee LAN control for Jellyfin 12.'
+$changelog = 'Adds per-rule advanced actions: Dim, Color, Scene, and Turn off. Adds local H1310/H612A/H6004 scene support (experimental), color and power restoration, and an updated English/Danish configuration page. Existing rules default to Dim. The "Act only when the light is on" option now applies to every action and can turn an off light on when disabled. Separate H1310 top/bottom zones remain unavailable over LAN.'
+
+# Keep previously published releases in the manifest. This lets users stay on
+# an older version if a new release has a problem and keeps the repository
+# history useful.
+$previousVersions = @()
+$manifestPath = Join-Path $root 'manifest.json'
+
+if (Test-Path -LiteralPath $manifestPath) {
+    try {
+        $existingRaw = Get-Content -LiteralPath $manifestPath -Raw
+
+        if (-not [string]::IsNullOrWhiteSpace($existingRaw)) {
+            $existing = @($existingRaw | ConvertFrom-Json)
+            $existingEntry = $existing | Where-Object { [string]$_.guid -eq $guid } | Select-Object -First 1
+
+            if ($existingEntry -and $existingEntry.versions) {
+                foreach ($old in @($existingEntry.versions)) {
+                    if ($null -eq $old) {
+                        continue
+                    }
+
+                    $oldVersion = [string]$old.version
+                    if ([string]::IsNullOrWhiteSpace($oldVersion) -or $oldVersion -eq $version) {
+                        continue
+                    }
+
+                    $previousVersions += [ordered]@{
+                        version = $oldVersion
+                        changelog = [string]$old.changelog
+                        targetAbi = [string]$old.targetAbi
+                        sourceUrl = [string]$old.sourceUrl
+                        checksum = [string]$old.checksum
+                        timestamp = [string]$old.timestamp
+                    }
+                }
+            }
+        }
+    }
+    catch {
+        Write-Warning "Could not read the existing manifest.json; only the current version will be written. $($_.Exception.Message)"
+    }
+}
+
+$versions = @(
+    [ordered]@{
+        version = $version
+        changelog = $changelog
+        targetAbi = $targetAbi
+        sourceUrl = "$rawBase/dist/Jellyfin.Plugin.GoveeLights_$version.zip"
+        checksum = $checksum
+        timestamp = $timestamp
+    }
+) + $previousVersions
+
+$versions = @($versions | Sort-Object -Property @{ Expression = { [version]$_.version }; Descending = $true })
 
 $manifest = @(
     [ordered]@{
-        guid = '6f1c1a2e-4b0d-45c8-9e57-3e2d8a7b9c10'
+        guid = $guid
         name = 'Govee Lights'
         description = $description
         overview = $overview
         owner = $owner
         category = 'General'
         imageUrl = "$rawBase/docs/govee-lights-banner.png"
-        versions = @(
-            [ordered]@{
-                version = $version
-                changelog = $changelog
-                targetAbi = $targetAbi
-                sourceUrl = "$rawBase/dist/Jellyfin.Plugin.GoveeLights_$version.zip"
-                checksum = $checksum
-                timestamp = $timestamp
-            }
-        )
+        versions = $versions
     }
 )
 
@@ -81,7 +128,6 @@ if (-not $json.TrimStart().StartsWith('[')) {
     $json = "[`r`n$json`r`n]"
 }
 
-$manifestPath = Join-Path $root 'manifest.json'
 $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 [System.IO.File]::WriteAllText($manifestPath, $json + [Environment]::NewLine, $utf8NoBom)
 

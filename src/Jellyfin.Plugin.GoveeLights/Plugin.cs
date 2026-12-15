@@ -41,7 +41,7 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
     public override string Name => "Govee Lights";
 
     /// <inheritdoc />
-    public override string Description => "Dims Govee lights over the local network while a selected Jellyfin user is playing, and restores the previous brightness when playback pauses or stops.";
+    public override string Description => "Controls Govee lights over the local network while a selected Jellyfin user is playing: dim, color, local scene, or turn off, with restore when playback pauses or stops.";
 
     /// <inheritdoc />
     public override Guid Id => PluginId;

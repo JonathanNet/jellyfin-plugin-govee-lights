@@ -28,6 +28,7 @@ public sealed class GoveeLanClient : IHostedService, IDisposable
 
     private static readonly IPAddress MulticastAddress = IPAddress.Parse("239.255.255.250");
     private static readonly byte[] ScanPayload = Encoding.UTF8.GetBytes("{\"msg\":{\"cmd\":\"scan\",\"data\":{\"account_topic\":\"reserve\"}}}");
+    private static readonly TimeSpan ScanFreshness = TimeSpan.FromSeconds(10);
 
     private readonly ILogger<GoveeLanClient> _logger;
     private readonly object _sync = new();
@@ -35,6 +36,7 @@ public sealed class GoveeLanClient : IHostedService, IDisposable
     private readonly Dictionary<string, GoveeDeviceInfo> _devices = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, GoveeDeviceState> _states = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, List<TaskCompletionSource<GoveeDeviceState?>>> _stateWaiters = new(StringComparer.OrdinalIgnoreCase);
+    private long _lastScanTicks;
 
     private Socket? _socket;
     private CancellationTokenSource? _receiveCts;
@@ -283,7 +285,16 @@ public sealed class GoveeLanClient : IHostedService, IDisposable
 
         try
         {
+            var scanSent = EnsureRecentScan();
+            if (scanSent)
+            {
+                // Govee devices use the most recent scan as an active LAN
+                // registration before answering devStatus requests.
+                await Task.Delay(100, cancellationToken).ConfigureAwait(false);
+            }
+
             SendUnicast(normalizedIp, BuildCommand("devStatus", new { }));
+            _logger.LogDebug("Sent Govee devStatus query to {Ip}.", normalizedIp);
 
             try
             {
@@ -326,18 +337,119 @@ public sealed class GoveeLanClient : IHostedService, IDisposable
         SendUnicast(normalizedIp, BuildCommand("brightness", new { value = brightness }));
 
         // Keep our cached state in sync when we have seen the device before.
-        lock (_sync)
+        UpdateCachedState(normalizedIp, state => state.Brightness = brightness);
+    }
+
+    /// <summary>
+    /// Sends a power on/off command to a device.
+    /// </summary>
+    /// <param name="ip">Device IPv4 address.</param>
+    /// <param name="on">Whether the device should be on.</param>
+    public void SendPower(string ip, bool on)
+    {
+        if (!GoveeIp.TryNormalize(ip, out var normalizedIp))
         {
-            if (_states.TryGetValue(normalizedIp, out var state))
-            {
-                _states[normalizedIp] = new GoveeDeviceState
-                {
-                    IsOn = state.IsOn,
-                    Brightness = brightness,
-                    ColorTemperature = state.ColorTemperature
-                };
-            }
+            throw new ArgumentException("Invalid Govee device IPv4 address.", nameof(ip));
         }
+
+        SendUnicast(normalizedIp, BuildCommand("turn", new { value = on ? 1 : 0 }));
+        UpdateCachedState(normalizedIp, state => state.IsOn = on);
+    }
+
+    /// <summary>
+    /// Sends an RGB color command to a device.
+    /// </summary>
+    /// <param name="ip">Device IPv4 address.</param>
+    /// <param name="red">Red channel (0-255).</param>
+    /// <param name="green">Green channel (0-255).</param>
+    /// <param name="blue">Blue channel (0-255).</param>
+    public void SendColor(string ip, int red, int green, int blue)
+    {
+        if (!GoveeIp.TryNormalize(ip, out var normalizedIp))
+        {
+            throw new ArgumentException("Invalid Govee device IPv4 address.", nameof(ip));
+        }
+
+        red = Math.Clamp(red, 0, 255);
+        green = Math.Clamp(green, 0, 255);
+        blue = Math.Clamp(blue, 0, 255);
+        SendUnicast(
+            normalizedIp,
+            BuildCommand("colorwc", new
+            {
+                color = new { r = red, g = green, b = blue },
+                colorTemInKelvin = 0
+            }));
+
+        UpdateCachedState(normalizedIp, state =>
+        {
+            state.Color = new GoveeColor { R = red, G = green, B = blue };
+            state.ColorTemperature = null;
+        });
+    }
+
+    /// <summary>
+    /// Sends a color-temperature command to a device.
+    /// </summary>
+    /// <param name="ip">Device IPv4 address.</param>
+    /// <param name="kelvin">Color temperature in kelvin.</param>
+    public void SendColorTemperature(string ip, int kelvin)
+    {
+        if (!GoveeIp.TryNormalize(ip, out var normalizedIp))
+        {
+            throw new ArgumentException("Invalid Govee device IPv4 address.", nameof(ip));
+        }
+
+        kelvin = Math.Clamp(kelvin, 1000, 10000);
+        SendUnicast(
+            normalizedIp,
+            BuildCommand("colorwc", new
+            {
+                color = new { r = 0, g = 0, b = 0 },
+                colorTemInKelvin = kelvin
+            }));
+
+        UpdateCachedState(normalizedIp, state =>
+        {
+            state.Color = new GoveeColor();
+            state.ColorTemperature = kelvin;
+        });
+    }
+
+    /// <summary>
+    /// Sends a locally supported scene command to a device.
+    /// </summary>
+    /// <param name="ip">Device IPv4 address.</param>
+    /// <param name="sceneCode">Scene code from the device's local scene set.</param>
+    public void SendScene(string ip, int sceneCode)
+    {
+        if (!GoveeIp.TryNormalize(ip, out var normalizedIp))
+        {
+            throw new ArgumentException("Invalid Govee device IPv4 address.", nameof(ip));
+        }
+
+        if (sceneCode is < 0 or > 255)
+        {
+            throw new ArgumentOutOfRangeException(nameof(sceneCode), "A scene code must fit in one byte.");
+        }
+
+        var payload = new byte[19];
+        payload[0] = 0x33;
+        payload[1] = 0x05;
+        payload[2] = 0x04;
+        payload[3] = (byte)sceneCode;
+
+        byte checksum = 0;
+        foreach (var value in payload)
+        {
+            checksum ^= value;
+        }
+
+        var frame = new byte[20];
+        Array.Copy(payload, frame, payload.Length);
+        frame[19] = checksum;
+        var command = new[] { Convert.ToBase64String(frame) };
+        SendUnicast(normalizedIp, BuildCommand("ptReal", new { command }));
     }
 
     /// <summary>
@@ -572,6 +684,7 @@ public sealed class GoveeLanClient : IHostedService, IDisposable
             }
             else if (string.Equals(command, "devStatus", StringComparison.OrdinalIgnoreCase))
             {
+                _logger.LogDebug("Received Govee devStatus from {Remote}.", remote);
                 HandleDeviceStatus(data, remote);
             }
         }
@@ -636,10 +749,24 @@ public sealed class GoveeLanClient : IHostedService, IDisposable
             colorTemperature = kelvin > 0 ? kelvin : null;
         }
 
+        var color = new GoveeColor();
+
+        if (TryGetProperty(data, "color", out var colorElement)
+            && colorElement.ValueKind == JsonValueKind.Object)
+        {
+            color = new GoveeColor
+            {
+                R = Math.Clamp(GetInt(colorElement, "r", 0), 0, 255),
+                G = Math.Clamp(GetInt(colorElement, "g", 0), 0, 255),
+                B = Math.Clamp(GetInt(colorElement, "b", 0), 0, 255)
+            };
+        }
+
         var state = new GoveeDeviceState
         {
             IsOn = GetInt(data, "onOff", 0) == 1,
             Brightness = Math.Clamp(GetInt(data, "brightness", 100), 1, 100),
+            Color = color,
             ColorTemperature = colorTemperature
         };
 
@@ -667,6 +794,12 @@ public sealed class GoveeLanClient : IHostedService, IDisposable
                 waiter.TrySetResult(state);
             }
         }
+
+        _logger.LogDebug(
+            "Processed Govee devStatus for {Ip}: on={IsOn}, brightness={Brightness}.",
+            ip,
+            state.IsOn,
+            state.Brightness);
     }
 
     private bool SendMulticastScan()
@@ -724,7 +857,25 @@ public sealed class GoveeLanClient : IHostedService, IDisposable
             }
         }
 
+        if (sent)
+        {
+            Interlocked.Exchange(ref _lastScanTicks, DateTimeOffset.UtcNow.UtcTicks);
+        }
+
         return sent;
+    }
+
+    private bool EnsureRecentScan()
+    {
+        var now = DateTimeOffset.UtcNow.UtcTicks;
+        var last = Interlocked.Read(ref _lastScanTicks);
+
+        if (now - last < ScanFreshness.Ticks)
+        {
+            return false;
+        }
+
+        return SendMulticastScan();
     }
 
     private void SendUnicast(string ip, byte[] payload)
@@ -756,6 +907,33 @@ public sealed class GoveeLanClient : IHostedService, IDisposable
 
         using var temporary = new UdpClient();
         temporary.Send(payload, payload.Length, endpoint);
+    }
+
+    private void UpdateCachedState(string ip, Action<GoveeDeviceState> update)
+    {
+        lock (_sync)
+        {
+            if (!_states.TryGetValue(ip, out var state))
+            {
+                return;
+            }
+
+            var copy = new GoveeDeviceState
+            {
+                IsOn = state.IsOn,
+                Brightness = state.Brightness,
+                Color = new GoveeColor
+                {
+                    R = state.Color.R,
+                    G = state.Color.G,
+                    B = state.Color.B
+                },
+                ColorTemperature = state.ColorTemperature
+            };
+
+            update(copy);
+            _states[ip] = copy;
+        }
     }
 
     private List<IPAddress> GetLocalIPv4Addresses()

@@ -70,7 +70,7 @@ public sealed class GoveePlaybackService : BackgroundService
 
         // Stop the reconcile loop first, then restore any light that is still dimmed.
         await base.StopAsync(cancellationToken).ConfigureAwait(false);
-        await RestoreAllDimmedAsync().ConfigureAwait(false);
+        await RestoreAllAppliedAsync().ConfigureAwait(false);
 
         _logger.LogInformation("Govee Lights playback service stopped.");
     }
@@ -156,58 +156,56 @@ public sealed class GoveePlaybackService : BackgroundService
 
             if (activeMappings.Count > 0)
             {
-                var desiredBrightness = activeMappings.Min(mapping => Math.Clamp(mapping.DimBrightness, 1, 100));
-
                 if (state is null)
                 {
                     state = new DeviceRuntimeState();
                     _states[ip] = state;
                 }
 
+                var desired = ResolveDesiredAction(activeMappings);
                 state.RestorePending = false;
+                state.FallbackRestoreBrightness = desired.RestoreBrightness;
 
-                if (state.IsDimmed)
+                if (!state.IsApplied)
                 {
-                    if (state.DimTarget != desiredBrightness)
+                    if (now < state.SkipUntil)
                     {
-                        try
-                        {
-                            await FadeToDimTargetAsync(ip, state, desiredBrightness, config, cancellationToken).ConfigureAwait(false);
-                        }
-                        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-                        {
-                            throw;
-                        }
-                        catch (Exception ex)
-                        {
-                            _logger.LogError(ex, "Failed to adjust Govee device {Ip} to {Brightness}%.", ip, desiredBrightness);
-                        }
+                        continue;
+                    }
+
+                    try
+                    {
+                        await ApplyActionAsync(ip, state, desired, config, true, cancellationToken).ConfigureAwait(false);
+                    }
+                    catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                    {
+                        throw;
+                    }
+                    catch (Exception ex)
+                    {
+                        state.SkipUntil = DateTimeOffset.UtcNow.AddSeconds(1);
+                        _logger.LogError(ex, "Failed to apply Govee action {Action} to {Ip}.", desired.Action, ip);
                     }
 
                     continue;
                 }
 
-                if (now < state.SkipUntil)
+                if (!string.Equals(state.ActionSignature, desired.Signature, StringComparison.Ordinal)
+                    && now >= state.SkipUntil)
                 {
-                    continue;
-                }
-
-                var rule = activeMappings
-                    .OrderBy(mapping => Math.Clamp(mapping.DimBrightness, 1, 100))
-                    .First();
-
-                try
-                {
-                    await DimAsync(ip, state, rule, config, cancellationToken).ConfigureAwait(false);
-                }
-                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-                {
-                    throw;
-                }
-                catch (Exception ex)
-                {
-                    state.SkipUntil = DateTimeOffset.UtcNow.AddSeconds(1);
-                    _logger.LogError(ex, "Failed to dim Govee device {Ip}.", ip);
+                    try
+                    {
+                        await ApplyActionAsync(ip, state, desired, config, false, cancellationToken).ConfigureAwait(false);
+                    }
+                    catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                    {
+                        throw;
+                    }
+                    catch (Exception ex)
+                    {
+                        state.SkipUntil = DateTimeOffset.UtcNow.AddSeconds(1);
+                        _logger.LogError(ex, "Failed to change Govee action on {Ip} to {Action}.", ip, desired.Action);
+                    }
                 }
 
                 continue;
@@ -218,7 +216,7 @@ public sealed class GoveePlaybackService : BackgroundService
                 continue;
             }
 
-            if (!state.IsDimmed)
+            if (!state.IsApplied)
             {
                 // Keep state only while it still has a mapping to match against.
                 if (deviceMappings is null)
@@ -261,75 +259,202 @@ public sealed class GoveePlaybackService : BackgroundService
                 _logger.LogError(ex, "Failed to restore Govee device {Ip}.", ip);
             }
 
-            if (!state.IsDimmed && deviceMappings is null)
+            if (!state.IsApplied && deviceMappings is null)
             {
                 _states.Remove(ip);
             }
         }
     }
 
-    private async Task DimAsync(
+    private async Task ApplyActionAsync(
         string ip,
         DeviceRuntimeState state,
-        GoveeMapping mapping,
+        DesiredAction desired,
         PluginConfiguration config,
+        bool initial,
         CancellationToken cancellationToken)
     {
-        var target = Math.Clamp(mapping.DimBrightness, 1, 100);
-        var queryDevice = config.OnlyWhenLightIsOn || config.RestorePreviousBrightness;
         GoveeDeviceState? deviceState = null;
 
-        if (queryDevice)
+        if (initial)
         {
-            deviceState = await _lanClient.GetStateAsync(ip, StateQueryTimeout, cancellationToken).ConfigureAwait(false);
+            var queryDevice = desired.Action != AdvancedAction.Dim
+                || config.OnlyWhenLightIsOn
+                || config.RestorePreviousBrightness;
+
+            if (queryDevice)
+            {
+                deviceState = await _lanClient.GetStateAsync(ip, StateQueryTimeout, cancellationToken).ConfigureAwait(false);
+            }
+
+            deviceState ??= _lanClient.GetCachedState(ip);
+
+            if (deviceState is not null && config.OnlyWhenLightIsOn && !deviceState.IsOn)
+            {
+                state.SkipUntil = DateTimeOffset.UtcNow.AddSeconds(2);
+                _logger.LogDebug("Govee device {Ip} is off; skipping {Action}.", ip, desired.Action);
+                return;
+            }
+
+            if (desired.Action == AdvancedAction.Off && (deviceState is null || !deviceState.IsOn))
+            {
+                state.SkipUntil = DateTimeOffset.UtcNow.AddSeconds(2);
+                _logger.LogDebug("Govee device {Ip} is not known to be on; skipping power-off.", ip);
+                return;
+            }
+
+            state.OriginalState = deviceState;
+            state.OriginalBrightness = deviceState?.Brightness;
+            state.ColorChanged = false;
+            state.PowerChanged = false;
+            state.CurrentPowerOff = false;
+            state.CurrentBrightness = deviceState?.Brightness;
+            state.CurrentColorHex = null;
+            state.ActionSignature = string.Empty;
+            state.IsApplied = true;
+            state.RestorePending = false;
+            state.SkipUntil = default;
+
+            if (deviceState is not null && !deviceState.IsOn && desired.Action != AdvancedAction.Off)
+            {
+                // The user explicitly allowed actions while the light is off.
+                _lanClient.SendPower(ip, true);
+                state.PowerChanged = true;
+                await Task.Delay(80, cancellationToken).ConfigureAwait(false);
+            }
+        }
+        else if (state.CurrentPowerOff && desired.Action != AdvancedAction.Off)
+        {
+            _lanClient.SendPower(ip, true);
+            state.CurrentPowerOff = false;
+            await Task.Delay(80, cancellationToken).ConfigureAwait(false);
         }
 
-        deviceState ??= _lanClient.GetCachedState(ip);
-
-        if (deviceState is not null && config.OnlyWhenLightIsOn && !deviceState.IsOn)
+        switch (desired.Action)
         {
-            state.SkipUntil = DateTimeOffset.UtcNow.AddSeconds(2);
-            _logger.LogDebug("Govee device {Ip} is off; skipping dimming.", ip);
-            return;
+            case AdvancedAction.Dim:
+                await ApplyDimActionAsync(ip, state, desired, config, initial, cancellationToken).ConfigureAwait(false);
+                break;
+            case AdvancedAction.Color:
+                await ApplyColorActionAsync(ip, state, desired, config, initial, cancellationToken).ConfigureAwait(false);
+                break;
+            case AdvancedAction.Scene:
+                await ApplySceneActionAsync(ip, state, desired, cancellationToken).ConfigureAwait(false);
+                break;
+            case AdvancedAction.Off:
+                ApplyOffAction(ip, state);
+                break;
+            default:
+                throw new InvalidOperationException("Unsupported Govee action.");
         }
 
-        state.OriginalBrightness = deviceState?.Brightness;
-        state.FallbackRestoreBrightness = Math.Clamp(mapping.RestoreBrightness, 1, 100);
-        state.DimTarget = target;
+        state.ActionSignature = desired.Signature;
         state.SkipUntil = default;
-        state.CurrentBrightness = target;
-        state.IsDimmed = true;
-        state.RestorePending = false;
-
-        try
-        {
-            await _lanClient.FadeBrightnessAsync(
-                ip,
-                deviceState?.Brightness,
-                target,
-                Math.Clamp(config.FadeDurationMs, 0, 10000),
-                cancellationToken).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException)
-        {
-            // Keep the dimmed marker so shutdown can restore a partially sent fade.
-            throw;
-        }
-        catch
-        {
-            state.IsDimmed = false;
-            state.CurrentBrightness = null;
-            throw;
-        }
-
-        _logger.LogInformation(
-            "Dimmed Govee device {Ip} to {Target}% (previous brightness: {Previous}).",
-            ip,
-            target,
-            state.OriginalBrightness?.ToString(CultureInfo.InvariantCulture) ?? "unknown");
     }
 
-    private async Task FadeToDimTargetAsync(
+    private async Task ApplyDimActionAsync(
+        string ip,
+        DeviceRuntimeState state,
+        DesiredAction desired,
+        PluginConfiguration config,
+        bool initial,
+        CancellationToken cancellationToken)
+    {
+        if (state.ColorChanged)
+        {
+            var restored = await RestorePreviousColorAsync(ip, state, cancellationToken).ConfigureAwait(false);
+            if (restored)
+            {
+                state.ColorChanged = false;
+            }
+        }
+
+        await FadeToTargetAsync(ip, state, desired.Brightness, config, cancellationToken).ConfigureAwait(false);
+
+        if (initial)
+        {
+            _logger.LogInformation(
+                "Dimmed Govee device {Ip} to {Target}% (previous brightness: {Previous}).",
+                ip,
+                desired.Brightness,
+                state.OriginalBrightness?.ToString(CultureInfo.InvariantCulture) ?? "unknown");
+        }
+        else
+        {
+            _logger.LogInformation("Adjusted Govee device {Ip} to {Target}%.", ip, desired.Brightness);
+        }
+    }
+
+    private async Task ApplyColorActionAsync(
+        string ip,
+        DeviceRuntimeState state,
+        DesiredAction desired,
+        PluginConfiguration config,
+        bool initial,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetRgb(desired.ColorHex, out var red, out var green, out var blue))
+        {
+            throw new InvalidOperationException("The configured color is invalid.");
+        }
+
+        if (!string.Equals(state.CurrentColorHex, desired.ColorHex, StringComparison.Ordinal))
+        {
+            _lanClient.SendColor(ip, red, green, blue);
+            state.ColorChanged = true;
+            state.CurrentColorHex = desired.ColorHex;
+            await Task.Delay(80, cancellationToken).ConfigureAwait(false);
+        }
+
+        await FadeToTargetAsync(ip, state, desired.Brightness, config, cancellationToken).ConfigureAwait(false);
+
+        if (initial)
+        {
+            _logger.LogInformation(
+                "Set Govee device {Ip} to color {Color} at {Target}%.",
+                ip,
+                desired.ColorHex,
+                desired.Brightness);
+        }
+        else
+        {
+            _logger.LogInformation(
+                "Adjusted Govee device {Ip} to color {Color} at {Target}%.",
+                ip,
+                desired.ColorHex,
+                desired.Brightness);
+        }
+    }
+
+    private async Task ApplySceneActionAsync(
+        string ip,
+        DeviceRuntimeState state,
+        DesiredAction desired,
+        CancellationToken cancellationToken)
+    {
+        _lanClient.SendScene(ip, desired.SceneCode);
+        state.ColorChanged = true;
+        state.CurrentColorHex = null;
+        state.CurrentBrightness = null;
+        await Task.Delay(100, cancellationToken).ConfigureAwait(false);
+
+        _logger.LogInformation(
+            "Activated local scene {SceneCode} on Govee device {Ip}.",
+            desired.SceneCode,
+            ip);
+    }
+
+    private void ApplyOffAction(string ip, DeviceRuntimeState state)
+    {
+        _lanClient.SendPower(ip, false);
+        state.PowerChanged = true;
+        state.CurrentPowerOff = true;
+        state.CurrentBrightness = null;
+
+        _logger.LogInformation("Turned off Govee device {Ip}.", ip);
+    }
+
+    private async Task FadeToTargetAsync(
         string ip,
         DeviceRuntimeState state,
         int target,
@@ -344,9 +469,160 @@ public sealed class GoveePlaybackService : BackgroundService
             cancellationToken).ConfigureAwait(false);
 
         state.CurrentBrightness = target;
-        state.DimTarget = target;
+    }
 
-        _logger.LogInformation("Adjusted Govee device {Ip} to {Target}%.", ip, target);
+    private async Task<bool> RestorePreviousColorAsync(
+        string ip,
+        DeviceRuntimeState state,
+        CancellationToken cancellationToken)
+    {
+        var original = state.OriginalState;
+        if (original is null)
+        {
+            return false;
+        }
+
+        if (original.ColorTemperature is > 0)
+        {
+            _lanClient.SendColorTemperature(ip, original.ColorTemperature.Value);
+            state.CurrentColorHex = null;
+            await Task.Delay(80, cancellationToken).ConfigureAwait(false);
+            return true;
+        }
+
+        if (original.Color is { } color && (color.R != 0 || color.G != 0 || color.B != 0))
+        {
+            _lanClient.SendColor(ip, color.R, color.G, color.B);
+            state.CurrentColorHex = FormatColor(color.R, color.G, color.B);
+            await Task.Delay(80, cancellationToken).ConfigureAwait(false);
+            return true;
+        }
+
+        return false;
+    }
+
+    private static DesiredAction ResolveDesiredAction(IReadOnlyList<GoveeMapping> activeMappings)
+    {
+        var off = activeMappings.FirstOrDefault(
+            mapping => string.Equals(mapping.Action, "off", StringComparison.OrdinalIgnoreCase));
+        if (off is not null)
+        {
+            return new DesiredAction(
+                AdvancedAction.Off,
+                0,
+                string.Empty,
+                0,
+                "off",
+                ClampBrightness(off.RestoreBrightness));
+        }
+
+        var scene = activeMappings.FirstOrDefault(
+            mapping => string.Equals(mapping.Action, "scene", StringComparison.OrdinalIgnoreCase)
+                && mapping.SceneCode is > 0 and <= 255);
+        if (scene is not null)
+        {
+            return new DesiredAction(
+                AdvancedAction.Scene,
+                0,
+                string.Empty,
+                scene.SceneCode,
+                $"scene:{scene.SceneCode}",
+                ClampBrightness(scene.RestoreBrightness));
+        }
+
+        GoveeMapping? colorMapping = null;
+        var colorBrightness = int.MaxValue;
+        var colorHex = string.Empty;
+
+        foreach (var mapping in activeMappings)
+        {
+            if (!string.Equals(mapping.Action, "color", StringComparison.OrdinalIgnoreCase)
+                || !TryNormalizeColorHex(mapping.ColorHex, out var normalized))
+            {
+                continue;
+            }
+
+            var brightness = ClampBrightness(mapping.DimBrightness);
+            if (colorMapping is null || brightness < colorBrightness)
+            {
+                colorMapping = mapping;
+                colorBrightness = brightness;
+                colorHex = normalized;
+            }
+        }
+
+        if (colorMapping is not null)
+        {
+            return new DesiredAction(
+                AdvancedAction.Color,
+                colorBrightness,
+                colorHex,
+                0,
+                $"color:{colorHex}:{colorBrightness}",
+                ClampBrightness(colorMapping.RestoreBrightness));
+        }
+
+        var dim = activeMappings.OrderBy(mapping => ClampBrightness(mapping.DimBrightness)).First();
+        var dimBrightness = ClampBrightness(dim.DimBrightness);
+        return new DesiredAction(
+            AdvancedAction.Dim,
+            dimBrightness,
+            string.Empty,
+            0,
+            $"dim:{dimBrightness}",
+            ClampBrightness(dim.RestoreBrightness));
+    }
+
+    private static int ClampBrightness(int value)
+    {
+        return Math.Clamp(value, 1, 100);
+    }
+
+    private static bool TryNormalizeColorHex(string? value, out string normalized)
+    {
+        normalized = string.Empty;
+
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return false;
+        }
+
+        var text = value.Trim();
+        if (text.Length == 7 && text[0] == '#')
+        {
+            text = text.Substring(1);
+        }
+
+        if (text.Length != 6
+            || !uint.TryParse(text, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var number))
+        {
+            return false;
+        }
+
+        normalized = "#" + number.ToString("X6", CultureInfo.InvariantCulture);
+        return true;
+    }
+
+    private static bool TryGetRgb(string? colorHex, out int red, out int green, out int blue)
+    {
+        red = 0;
+        green = 0;
+        blue = 0;
+
+        if (!TryNormalizeColorHex(colorHex, out var normalized))
+        {
+            return false;
+        }
+
+        red = Convert.ToInt32(normalized.Substring(1, 2), 16);
+        green = Convert.ToInt32(normalized.Substring(3, 2), 16);
+        blue = Convert.ToInt32(normalized.Substring(5, 2), 16);
+        return true;
+    }
+
+    private static string FormatColor(int red, int green, int blue)
+    {
+        return $"#{red:X2}{green:X2}{blue:X2}";
     }
 
     private async Task RestoreDeviceAsync(
@@ -362,22 +638,53 @@ public sealed class GoveePlaybackService : BackgroundService
 
         target = Math.Clamp(target, 1, 100);
         var fadeMs = fadeOverrideMs ?? Math.Clamp(config.FadeDurationMs, 0, 10000);
+        var originalOn = state.OriginalState?.IsOn;
 
-        await _lanClient.FadeBrightnessAsync(
-            ip,
-            state.CurrentBrightness,
-            target,
-            fadeMs,
-            cancellationToken).ConfigureAwait(false);
+        if (state.PowerChanged && originalOn == false)
+        {
+            _lanClient.SendPower(ip, false);
+            await Task.Delay(80, cancellationToken).ConfigureAwait(false);
+            _logger.LogInformation("Restored Govee device {Ip} to its previous off state.", ip);
+        }
+        else
+        {
+            if (state.PowerChanged)
+            {
+                _lanClient.SendPower(ip, true);
+                await Task.Delay(80, cancellationToken).ConfigureAwait(false);
+            }
 
-        state.IsDimmed = false;
+            if (state.ColorChanged)
+            {
+                var colorRestored = await RestorePreviousColorAsync(ip, state, cancellationToken).ConfigureAwait(false);
+                if (!colorRestored)
+                {
+                    _logger.LogDebug("Previous color for Govee device {Ip} was unknown; color was not restored.", ip);
+                }
+            }
+
+            await _lanClient.FadeBrightnessAsync(
+                ip,
+                state.CurrentBrightness,
+                target,
+                fadeMs,
+                cancellationToken).ConfigureAwait(false);
+
+            _logger.LogInformation("Restored Govee device {Ip} to {Target}%.", ip, target);
+        }
+
+        state.IsApplied = false;
         state.RestorePending = false;
+        state.OriginalState = null;
         state.OriginalBrightness = null;
         state.FallbackRestoreBrightness = null;
-        state.DimTarget = null;
         state.CurrentBrightness = target;
-
-        _logger.LogInformation("Restored Govee device {Ip} to {Target}%.", ip, target);
+        state.ActionSignature = null;
+        state.ColorChanged = false;
+        state.PowerChanged = false;
+        state.CurrentPowerOff = false;
+        state.CurrentColorHex = null;
+        state.SkipUntil = default;
     }
 
     private static bool MatchesDevice(GoveeMapping mapping, ActiveSession session)
@@ -431,7 +738,7 @@ public sealed class GoveePlaybackService : BackgroundService
 
         foreach (var state in _states.Values)
         {
-            if (!state.IsDimmed || !state.RestorePending)
+            if (!state.IsApplied || !state.RestorePending)
             {
                 continue;
             }
@@ -453,12 +760,12 @@ public sealed class GoveePlaybackService : BackgroundService
             : wait;
     }
 
-    private async Task RestoreAllDimmedAsync()
+    private async Task RestoreAllAppliedAsync()
     {
         var config = Plugin.Instance?.Configuration ?? new PluginConfiguration();
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
 
-        foreach (var pair in _states.Where(pair => pair.Value.IsDimmed).ToList())
+        foreach (var pair in _states.Where(pair => pair.Value.IsApplied).ToList())
         {
             try
             {
@@ -529,9 +836,48 @@ public sealed class GoveePlaybackService : BackgroundService
         }
     }
 
+    private enum AdvancedAction
+    {
+        Dim,
+        Color,
+        Scene,
+        Off
+    }
+
+    private sealed class DesiredAction
+    {
+        public DesiredAction(
+            AdvancedAction action,
+            int brightness,
+            string colorHex,
+            int sceneCode,
+            string signature,
+            int restoreBrightness)
+        {
+            Action = action;
+            Brightness = brightness;
+            ColorHex = colorHex;
+            SceneCode = sceneCode;
+            Signature = signature;
+            RestoreBrightness = restoreBrightness;
+        }
+
+        public AdvancedAction Action { get; }
+
+        public int Brightness { get; }
+
+        public string ColorHex { get; }
+
+        public int SceneCode { get; }
+
+        public string Signature { get; }
+
+        public int RestoreBrightness { get; }
+    }
+
     private sealed class DeviceRuntimeState
     {
-        public bool IsDimmed { get; set; }
+        public bool IsApplied { get; set; }
 
         public bool RestorePending { get; set; }
 
@@ -539,13 +885,23 @@ public sealed class GoveePlaybackService : BackgroundService
 
         public DateTimeOffset SkipUntil { get; set; }
 
+        public GoveeDeviceState? OriginalState { get; set; }
+
         public int? OriginalBrightness { get; set; }
 
         public int? FallbackRestoreBrightness { get; set; }
 
         public int? CurrentBrightness { get; set; }
 
-        public int? DimTarget { get; set; }
+        public string? ActionSignature { get; set; }
+
+        public bool ColorChanged { get; set; }
+
+        public bool PowerChanged { get; set; }
+
+        public bool CurrentPowerOff { get; set; }
+
+        public string? CurrentColorHex { get; set; }
     }
 
     private sealed class ActiveSession

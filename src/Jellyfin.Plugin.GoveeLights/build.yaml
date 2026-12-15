@@ -1,20 +1,25 @@
 ---
 name: "Govee Lights"
 guid: "6f1c1a2e-4b0d-45c8-9e57-3e2d8a7b9c10"
-version: "1.0.0.0"
+version: "1.1.0.0"
 targetAbi: "12.0.0.0"
 framework: "net10.0"
-overview: "Playback-aware local Govee LAN dimming for Jellyfin 12."
+overview: "Playback-aware local Govee LAN control for Jellyfin 12."
 description: >
-  Dims Govee lights over the local network (Govee LAN API) while a selected
-  Jellyfin user is playing, and restores the previous brightness when playback
-  pauses or stops. Each rule can optionally be limited to one Jellyfin client.
-  The configuration page is available in English and Danish.
+  Controls Govee lights over the local network (Govee LAN API) while a selected
+  Jellyfin user is playing. Rules can dim, set a color, activate a locally
+  supported scene, or turn the device off, and restore the previous state when
+  playback pauses or stops. Each rule can optionally be limited to one Jellyfin
+  client. The configuration page is available in English and Danish. No cloud
+  account or API key is required.
 category: "General"
 owner: "JonathanNet"
 artifacts:
   - "Jellyfin.Plugin.GoveeLights.dll"
 changelog: >
-  First release for Jellyfin Server 12.x. Adds local Govee LAN dimming,
-  optional per-rule Jellyfin device filtering, and an English/Danish
-  configuration page.
+  Adds per-rule advanced actions: Dim, Color, Scene, and Turn off. Adds local
+  H1310/H612A/H6004 scene support (experimental), color and power restoration,
+  and an updated English/Danish configuration page. Existing rules default to
+  Dim. The "Act only when the light is on" option now applies to every action
+  and can turn an off light on when disabled. Separate H1310 top/bottom zones
+  remain unavailable over LAN.

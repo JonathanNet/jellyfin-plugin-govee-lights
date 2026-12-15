@@ -6,7 +6,14 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $project = Join-Path $root 'src\Jellyfin.Plugin.GoveeLights\Jellyfin.Plugin.GoveeLights.csproj'
-$version = '1.0.0.0'
+$buildYamlPath = Join-Path $root 'src\Jellyfin.Plugin.GoveeLights\build.yaml'
+$buildYaml = Get-Content -LiteralPath $buildYamlPath -Raw
+
+if ($buildYaml -notmatch '(?m)^version:\s*"([^"]+)"') {
+    throw 'Could not read version from build.yaml.'
+}
+
+$version = $Matches[1]
 
 if (-not $SkipRestore) {
     dotnet restore $project
@@ -39,6 +46,7 @@ Copy-Item -LiteralPath (Join-Path $root 'src\Jellyfin.Plugin.GoveeLights\build.y
 Copy-Item -LiteralPath (Join-Path $root 'README.md') -Destination $packageFolder -Force
 Copy-Item -LiteralPath (Join-Path $root 'GITHUB_DESCRIPTION.md') -Destination $packageFolder -Force
 Copy-Item -LiteralPath (Join-Path $root 'LICENSE') -Destination $packageFolder -Force
+Copy-Item -LiteralPath (Join-Path $root 'THIRD-PARTY-NOTICES.md') -Destination $packageFolder -Force
 Get-ChildItem -LiteralPath (Join-Path $root 'docs') -File | ForEach-Object {
     Copy-Item -LiteralPath $_.FullName -Destination $packageDocs -Force
 }

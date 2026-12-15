@@ -76,6 +76,23 @@ public class GoveeMapping
     public string DeviceName { get; set; } = string.Empty;
 
     /// <summary>
+    /// Gets or sets the advanced action used while the rule is active.
+    /// Supported values are "Dim" (default), "Color", "Scene", and "Off".
+    /// </summary>
+    public string Action { get; set; } = "Dim";
+
+    /// <summary>
+    /// Gets or sets the RGB color in #RRGGBB format used by the "Color" action.
+    /// </summary>
+    public string ColorHex { get; set; } = "#FFB347";
+
+    /// <summary>
+    /// Gets or sets the locally supported Govee scene code used by the "Scene" action.
+    /// A value of 0 means no scene is selected.
+    /// </summary>
+    public int SceneCode { get; set; }
+
+    /// <summary>
     /// Gets or sets the brightness percentage to use while playing.
     /// </summary>
     public int DimBrightness { get; set; } = 20;

@@ -101,6 +101,51 @@
                 align-items: end;
             }
 
+            .goveeAdvanced {
+                grid-column: 1 / -1;
+                margin-top: 0.15em;
+                padding-top: 0.6em;
+                border-top: 1px solid rgba(128, 128, 128, 0.25);
+            }
+
+            .goveeAdvanced > summary {
+                cursor: pointer;
+                font-weight: 600;
+            }
+
+            .goveeAdvancedContent {
+                display: grid;
+                grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+                gap: 0.85em 1.25em;
+                align-items: start;
+                margin-top: 0.75em;
+            }
+
+            .goveeColorRow {
+                display: flex;
+                align-items: center;
+                gap: 0.65em;
+            }
+
+            .goveeColorInput {
+                flex: 1;
+                width: 100%;
+                min-height: 2.6em;
+                padding: 0.15em;
+                box-sizing: border-box;
+                border: 1px solid rgba(128, 128, 128, 0.45);
+                border-radius: 0.3em;
+                background: transparent;
+                cursor: pointer;
+            }
+
+            .goveeColorValue {
+                min-width: 4.4em;
+                font-family: monospace;
+                font-size: 0.9em;
+                opacity: 0.85;
+            }
+
             .goveeEnableBox {
                 display: flex;
                 align-items: center;
@@ -134,7 +179,8 @@
             @media (max-width: 800px) {
                 .goveeSettingsGrid,
                 .goveeRuleGrid,
-                .goveeNumbers {
+                .goveeNumbers,
+                .goveeAdvancedContent {
                     grid-template-columns: minmax(0, 1fr);
                 }
             }
@@ -147,8 +193,9 @@
                             <h2 class="sectionTitle">Govee Lights</h2>
                         </div>
                         <p class="fieldDescription" data-i18n="intro">
-                            Dims Govee lights locally over LAN while a selected Jellyfin user is playing. When the user pauses or stops,
-                            brightness is restored automatically. Everything runs on your local network without a cloud account.
+                            Controls Govee lights locally over LAN while a selected Jellyfin user is playing. Rules can dim, set a color,
+                            activate a local scene, or turn the device off. When the user pauses or stops, the previous state is restored
+                            automatically. Everything runs on your local network without a cloud account.
                         </p>
                     </div>
 
@@ -157,7 +204,7 @@
                             <input id="Enabled" type="checkbox" is="emby-checkbox" />
                             <span data-i18n="enable.label">Enable Govee Lights</span>
                         </label>
-                        <div class="fieldDescription" data-i18n="enable.description">Turn off to temporarily stop all dimming. Lights that are already dimmed are restored immediately.</div>
+                        <div class="fieldDescription" data-i18n="enable.description">Turn off to temporarily stop all rules. Lights that are already changed are restored immediately.</div>
                     </div>
 
                     <div class="goveeSettingsGrid">
@@ -176,11 +223,12 @@
                     <div class="checkboxContainer checkboxContainer-withDescription">
                         <label class="emby-checkbox-label">
                             <input id="OnlyWhenLightIsOn" type="checkbox" is="emby-checkbox" />
-                            <span data-i18n="onlyWhenOn.label">Dim only when the light is on</span>
+                            <span data-i18n="onlyWhenOn.label">Act only when the light is on</span>
                         </label>
                         <div class="fieldDescription" data-i18n="onlyWhenOn.description">
-                            The plugin asks the device for its status first and skips dimming if the device reports that the light is off.
-                            If the device does not answer status queries, it is dimmed anyway.
+                            When enabled, the rule is skipped if the device reports that the light is off. When disabled, the rule may turn
+                            the light on and restore the previous power state afterwards. If the device does not answer status queries, the
+                            rule is applied anyway (except Turn off).
                         </div>
                     </div>
 
@@ -190,8 +238,9 @@
                             <span data-i18n="restorePrevious.label">Restore previous brightness</span>
                         </label>
                         <div class="fieldDescription" data-i18n="restorePrevious.description">
-                            The brightness from before dimming is saved and restored. If it cannot be read from the device,
-                            the "Restore to" value in the rule is used.
+                            The previous brightness is restored when playback pauses or stops. For Color and Scene actions, the previous
+                            color is also restored when it can be read; Turn off restores the previous power state. If brightness cannot be
+                            read from the device, the "Restore to" value in the rule is used.
                         </div>
                     </div>
 
@@ -200,10 +249,10 @@
                             <div>
                                 <h2 class="sectionTitle" data-i18n="rules.title">User rules</h2>
                                 <p class="fieldDescription" data-i18n="rules.description">
-                                    When a user is playing (and not paused), the device is dimmed to "Dim to". When the user pauses
-                                    or stops, the light is restored. If several users are linked to the same device, the light is
-                                    restored only when none of them is playing. If a rule has a specific Jellyfin device selected,
-                                    the rule reacts only when that client is playing.
+                                    When a user is playing (and not paused), the rule performs its selected action: dimming by default,
+                                    or color, scene, or off. When the user pauses or stops, the previous state is restored. If several
+                                    users are linked to the same device, the light is restored only when none of them is playing. If a
+                                    rule has a specific Jellyfin device selected, the rule reacts only when that client is playing.
                                 </p>
                             </div>
                             <div class="goveeHeaderButtons">
@@ -239,19 +288,19 @@
 
                 var TRANSLATIONS = {
                     en: {
-                        'intro': 'Dims Govee lights locally over LAN while a selected Jellyfin user is playing. When the user pauses or stops, brightness is restored automatically. Everything runs on your local network without a cloud account.',
+                        'intro': 'Controls Govee lights locally over LAN while a selected Jellyfin user is playing. Rules can dim, set a color, activate a local scene, or turn the device off. When the user pauses or stops, the previous state is restored automatically. Everything runs on your local network without a cloud account.',
                         'enable.label': 'Enable Govee Lights',
-                        'enable.description': 'Turn off to temporarily stop all dimming. Lights that are already dimmed are restored immediately.',
+                        'enable.description': 'Turn off to temporarily stop all rules. Lights that are already changed are restored immediately.',
                         'fade.label': 'Fade duration (ms)',
                         'fade.description': 'How long dimming and restoration take. 0 is instant. Recommended: 800.',
                         'restoreDelay.label': 'Restoration delay (ms)',
                         'restoreDelay.description': 'A short delay prevents the light from flickering at the next episode. Recommended: 750.',
-                        'onlyWhenOn.label': 'Dim only when the light is on',
-                        'onlyWhenOn.description': 'The plugin asks the device for its status first and skips dimming if the device reports that the light is off. If the device does not answer status queries, it is dimmed anyway.',
+                        'onlyWhenOn.label': 'Act only when the light is on',
+                        'onlyWhenOn.description': 'When enabled, the rule is skipped if the device reports that the light is off. When disabled, the rule may turn the light on and restore the previous power state afterwards. If the device does not answer status queries, the rule is applied anyway (except Turn off).',
                         'restorePrevious.label': 'Restore previous brightness',
-                        'restorePrevious.description': 'The brightness from before dimming is saved and restored. If it cannot be read from the device, the "Restore to" value in the rule is used.',
+                        'restorePrevious.description': 'The previous brightness is restored when playback pauses or stops. For Color and Scene actions, the previous color is also restored when it can be read; Turn off restores the previous power state. If brightness cannot be read from the device, the "Restore to" value in the rule is used.',
                         'rules.title': 'User rules',
-                        'rules.description': 'When a user is playing (and not paused), the device is dimmed to "Dim to". When the user pauses or stops, the light is restored. If several users are linked to the same device, the light is restored only when none of them is playing. If a rule has a specific Jellyfin device selected, the rule reacts only when that client is playing.',
+                        'rules.description': 'When a user is playing (and not paused), the rule performs its selected action: dimming by default, or color, scene, or off. When the user pauses or stops, the previous state is restored. If several users are linked to the same device, the light is restored only when none of them is playing. If a rule has a specific Jellyfin device selected, the rule reacts only when that client is playing.',
                         'rules.scan': 'Scan for devices',
                         'rules.add': 'Add rule',
                         'rules.empty': 'No rules yet. Press "Scan for devices" to find Govee lights on the network, or press "Add rule" and enter the device\'s IP manually.',
@@ -275,10 +324,25 @@
                         'rule.manualLabel': 'Device IP address',
                         'rule.manualDescription': 'The IPv4 address of the Govee device. LAN Control must be enabled in Govee Home, and the device must be on the same network as Jellyfin.',
                         'rule.dimLabel': 'Dim to (%)',
-                        'rule.dimDescription': 'Brightness while playing.',
+                        'rule.dimDescription': 'Target brightness for the Dim and Color actions.',
                         'rule.restoreLabel': 'Restore to (%)',
-                        'rule.restoreDescription': 'Used if the previous brightness cannot be read.',
+                        'rule.restoreDescription': 'Fallback brightness when the previous state cannot be read.',
                         'rule.enabled': 'Rule active',
+                        'rule.advanced': 'Advanced: color, scene and power',
+                        'rule.actionLabel': 'Advanced action',
+                        'rule.actionDescription': 'Dim uses the dim brightness. Color applies the selected color at the dim brightness. Scene activates a locally supported scene. Off turns the device off while the rule is active.',
+                        'rule.actionDim': 'Dim brightness',
+                        'rule.actionColor': 'Set color',
+                        'rule.actionScene': 'Use local scene',
+                        'rule.actionOff': 'Turn off',
+                        'rule.colorLabel': 'Color',
+                        'rule.colorDescription': 'The color used while playing, at the dim brightness above.',
+                        'rule.sceneLabel': 'Local scene',
+                        'rule.sceneDescription': 'Only locally supported scenes for the selected Govee device are listed. Local scene support is experimental.',
+                        'rule.sceneChoose': 'Choose scene…',
+                        'rule.sceneNone': 'No local scenes available for this device',
+                        'rule.sceneSavedOption': 'Scene {code} (saved)',
+                        'rule.offWarning': 'Note: on devices with both a light and a fan (for example the H1310), the power command may affect the whole device. Test this before relying on it.',
                         'test.invalidIp': 'Enter a valid IPv4 address first.',
                         'test.testing': 'Testing {ip}…',
                         'test.connected': 'Connected: the light is {state}.',
@@ -297,6 +361,8 @@
                         'validation.invalidIp': 'Rule {position} has an invalid IPv4 address: {ip}',
                         'validation.dimRange': 'Rule {position}: "Dim to" must be a number between 1 and 100.',
                         'validation.restoreRange': 'Rule {position}: "Restore to" must be a number between 1 and 100.',
+                        'validation.colorInvalid': 'Rule {position} has an invalid color.',
+                        'validation.sceneMissing': 'Rule {position} uses a scene, but no local scene is selected for the selected Govee device.',
                         'validation.fadeRange': 'Fade duration must be a number between 0 and 10000.',
                         'validation.restoreDelayRange': 'Restoration delay must be a number between 0 and 30000.',
                         'error.save': 'Could not save the settings. Check that you are logged in as an administrator and try again.',
@@ -307,19 +373,19 @@
                         'api.no_response': 'No response from the device. Check the IP address, that LAN Control is enabled in Govee Home, and that the device is on the same network.'
                     },
                     da: {
-                        'intro': 'Dæmper Govee-lys lokalt via LAN, mens en valgt Jellyfin-bruger afspiller. Når brugeren pauser eller stopper, gendannes lysstyrken automatisk. Alt foregår på dit lokale netværk uden cloud-konto.',
+                        'intro': 'Styrer Govee-lys lokalt via LAN, mens en valgt Jellyfin-bruger afspiller. Regler kan dæmpe, sætte en farve, aktivere en lokal scene eller slukke enheden. Når brugeren pauser eller stopper, gendannes den tidligere tilstand automatisk. Alt foregår på dit lokale netværk uden cloud-konto.',
                         'enable.label': 'Aktivér Govee Lights',
-                        'enable.description': 'Slå fra for midlertidigt at stoppe al dæmpning. Lys, der allerede er dæmpet, gendannes straks.',
+                        'enable.description': 'Slå fra for midlertidigt at stoppe alle regler. Lys, der allerede er ændret, gendannes straks.',
                         'fade.label': 'Overgangstid (ms)',
                         'fade.description': 'Hvor lang tid dæmpning og gendannelse tager. 0 er øjeblikkeligt. Anbefalet: 800.',
                         'restoreDelay.label': 'Forsinkelse før gendannelse (ms)',
                         'restoreDelay.description': 'En kort forsinkelse undgår, at lyset blinker ved næste afsnit eller episode. Anbefalet: 750.',
-                        'onlyWhenOn.label': 'Dæmp kun, når lyset er tændt',
-                        'onlyWhenOn.description': 'Plugin\'et spørger enheden om dens status først og springer dæmpning over, hvis lyset er slukket. Hvis enheden ikke svarer på status, dæmpes den alligevel.',
+                        'onlyWhenOn.label': 'Handl kun, når lyset er tændt',
+                        'onlyWhenOn.description': 'Når den er slået til, springes reglen over, hvis enheden rapporterer, at lyset er slukket. Når den er slået fra, kan reglen tænde lyset og gendanne den tidligere strømtilstand bagefter. Hvis enheden ikke svarer på status, anvendes reglen alligevel (undtagen Sluk).',
                         'restorePrevious.label': 'Gendan den tidligere lysstyrke',
-                        'restorePrevious.description': 'Lysstyrken før dæmpning gemmes og gendannes. Hvis den ikke kan aflæses fra enheden, bruges værdien "Gendan til" i reglen.',
+                        'restorePrevious.description': 'Den tidligere lysstyrke gendannes, når afspilningen pauses eller stopper. For Farve- og Scene-handlinger gendannes den tidligere farve også, når den kan aflæses; Sluk gendanner den tidligere strømtilstand. Hvis lysstyrken ikke kan aflæses fra enheden, bruges værdien "Gendan til" i reglen.',
                         'rules.title': 'Brugerregler',
-                        'rules.description': 'Når en bruger afspiller (og ikke har pause), dæmpes enheden til "Dæmp til". Når brugeren pauser eller stopper, gendannes lyset. Er flere brugere koblet til samme enhed, gendannes lyset først, når ingen af dem afspiller. Har en regel valgt en bestemt Jellyfin-enhed, reagerer reglen kun, når netop den klient afspiller.',
+                        'rules.description': 'Når en bruger afspiller (og ikke har pause), udfører reglen sin valgte handling: som standard dæmpning, eller farve, scene eller sluk. Når brugeren pauser eller stopper, gendannes den tidligere tilstand. Er flere brugere koblet til samme enhed, gendannes lyset først, når ingen af dem afspiller. Har en regel valgt en bestemt Jellyfin-enhed, reagerer reglen kun, når netop den klient afspiller.',
                         'rules.scan': 'Scan efter enheder',
                         'rules.add': 'Tilføj regel',
                         'rules.empty': 'Ingen regler endnu. Tryk på "Scan efter enheder" for at finde Govee-lys på netværket, eller tryk på "Tilføj regel" og indtast enhedens IP manuelt.',
@@ -343,10 +409,25 @@
                         'rule.manualLabel': 'Enhedens IP-adresse',
                         'rule.manualDescription': 'IPv4-adressen på Govee-enheden. LAN-kontrol skal være slået til i Govee Home, og enheden skal være på samme netværk som Jellyfin.',
                         'rule.dimLabel': 'Dæmp til (%)',
-                        'rule.dimDescription': 'Lysstyrke mens der afspilles.',
+                        'rule.dimDescription': 'Mållysstyrke for handlingerne Dæmp og Farve.',
                         'rule.restoreLabel': 'Gendan til (%)',
-                        'rule.restoreDescription': 'Bruges, hvis den tidligere lysstyrke ikke kan aflæses.',
+                        'rule.restoreDescription': 'Fallback-lysstyrke, hvis den tidligere tilstand ikke kan aflæses.',
                         'rule.enabled': 'Regel aktiv',
+                        'rule.advanced': 'Avanceret: farve, scene og strøm',
+                        'rule.actionLabel': 'Avanceret handling',
+                        'rule.actionDescription': 'Dæmp bruger lysstyrken ovenfor. Farve anvender den valgte farve ved dæmp-lysstyrken. Scene aktiverer en lokalt understøttet scene. Sluk slukker enheden, mens reglen er aktiv.',
+                        'rule.actionDim': 'Dæmp lysstyrke',
+                        'rule.actionColor': 'Sæt farve',
+                        'rule.actionScene': 'Brug lokal scene',
+                        'rule.actionOff': 'Sluk',
+                        'rule.colorLabel': 'Farve',
+                        'rule.colorDescription': 'Farven, der bruges under afspilning, ved dæmp-lysstyrken ovenfor.',
+                        'rule.sceneLabel': 'Lokal scene',
+                        'rule.sceneDescription': 'Der vises kun lokalt understøttede scener for den valgte Govee-enhed. Lokal sceneunderstøttelse er eksperimentel.',
+                        'rule.sceneChoose': 'Vælg scene…',
+                        'rule.sceneNone': 'Ingen lokale scener tilgængelige for denne enhed',
+                        'rule.sceneSavedOption': 'Scene {code} (gemt)',
+                        'rule.offWarning': 'Bemærk: På enheder med både lys og blæser (f.eks. H1310) kan strømkommandoen påvirke hele enheden. Test det, før du bruger Sluk.',
                         'test.invalidIp': 'Indtast en gyldig IPv4-adresse først.',
                         'test.testing': 'Tester {ip}…',
                         'test.connected': 'Forbundet: lyset er {state}.',
@@ -365,6 +446,8 @@
                         'validation.invalidIp': 'Regel {position} har en ugyldig IPv4-adresse: {ip}',
                         'validation.dimRange': 'Regel {position}: "Dæmp til" skal være et tal mellem 1 og 100.',
                         'validation.restoreRange': 'Regel {position}: "Gendan til" skal være et tal mellem 1 og 100.',
+                        'validation.colorInvalid': 'Regel {position} har en ugyldig farve.',
+                        'validation.sceneMissing': 'Regel {position} bruger en scene, men der er ingen lokal scene valgt til den valgte Govee-enhed.',
                         'validation.fadeRange': 'Overgangstid skal være et tal mellem 0 og 10000.',
                         'validation.restoreDelayRange': 'Forsinkelse før gendannelse skal være et tal mellem 0 og 30000.',
                         'error.save': 'Kunne ikke gemme indstillingerne. Kontroller, at du er logget ind som administrator, og prøv igen.',
@@ -374,6 +457,37 @@
                         'api.scan_send_failed': 'Kunne ikke sende UDP-scanning på netværket. Kontroller, at Jellyfin-serveren har adgang til LAN\'et.',
                         'api.no_response': 'Ingen svar fra enheden. Kontroller IP-adressen, at LAN-kontrol er slået til i Govee Home, og at enheden er på samme netværk.'
                     }
+                };
+
+                // Local scene codes are based on the open-source govee-local-api
+                // model scene data (Apache-2.0). Scene support over LAN is
+                // experimental and depends on the device and firmware.
+                var SCENE_CATALOG = {
+                    H1310: [
+                        { code: 2, en: 'Sunrise', da: 'Solopgang' },
+                        { code: 1, en: 'Sunset', da: 'Solnedgang' },
+                        { code: 22, en: 'Rainbow', da: 'Regnbue' },
+                        { code: 99, en: 'White light', da: 'Hvidt lys' }
+                    ],
+                    H612A: [
+                        { code: 1, en: 'Sunset', da: 'Solnedgang' },
+                        { code: 4, en: 'Movie', da: 'Film' },
+                        { code: 5, en: 'Dating', da: 'Date' },
+                        { code: 7, en: 'Romantic', da: 'Romantik' },
+                        { code: 8, en: 'Twinkle', da: 'Funklen' },
+                        { code: 9, en: 'Candlelight', da: 'Levende lys' },
+                        { code: 10, en: 'Breathe', da: 'Åndedræt' },
+                        { code: 15, en: 'Snowflake', da: 'Snefnug' },
+                        { code: 16, en: 'Energetic', da: 'Energisk' },
+                        { code: 21, en: 'Crossing', da: 'Krydsning' },
+                        { code: 22, en: 'Rainbow', da: 'Regnbue' }
+                    ],
+                    H6004: [
+                        { code: 13, en: 'Reading', da: 'Læsning' },
+                        { code: 52, en: 'Study', da: 'Studie' },
+                        { code: 68, en: 'Business', da: 'Arbejde' },
+                        { code: 2, en: 'Night light', da: 'Natlys' }
+                    ]
                 };
 
                 function getLanguage() {
@@ -771,6 +885,7 @@
                     }
 
                     toggleManualField(row);
+                    updateAdvancedFields(row, false);
                 }
 
                 function setTestStatus(row, text) {
@@ -790,6 +905,121 @@
                     }
 
                     return select.value;
+                }
+
+                function normalizeActionValue(value) {
+                    var action = String(value || 'dim').toLowerCase();
+
+                    if (action === 'color' || action === 'scene' || action === 'off') {
+                        return action;
+                    }
+
+                    return 'dim';
+                }
+
+                function normalizeColorValue(value) {
+                    var text = String(value || '').trim();
+
+                    if (/^[0-9a-f]{6}$/i.test(text)) {
+                        text = '#' + text;
+                    }
+
+                    return /^#[0-9a-f]{6}$/i.test(text) ? text.toUpperCase() : '#FFB347';
+                }
+
+                function getSelectedDeviceSku(row) {
+                    var device = findDevice(getRuleIp(row));
+
+                    if (device && device.sku) {
+                        return String(device.sku).toUpperCase();
+                    }
+
+                    return String(row.dataset.deviceName || '').toUpperCase();
+                }
+
+                function getSceneLabel(scene) {
+                    return getLanguage() === 'da' ? scene.da : scene.en;
+                }
+
+                function populateSceneSelect(row) {
+                    var select = row.querySelector('[data-role="scene"]');
+
+                    if (!select) {
+                        return;
+                    }
+
+                    var current = select.value || row.dataset.sceneCode || '';
+                    if (!/^\d+$/.test(current) || parseInt(current, 10) <= 0) {
+                        current = '';
+                    }
+
+                    var scenes = SCENE_CATALOG[getSelectedDeviceSku(row)] || [];
+                    var hasCurrent = false;
+
+                    scenes.forEach(function (scene) {
+                        if (String(scene.code) === current) {
+                            hasCurrent = true;
+                        }
+                    });
+
+                    select.innerHTML = '';
+
+                    if (scenes.length === 0) {
+                        addOption(select, '', t('rule.sceneNone'));
+                        select.disabled = true;
+                    } else {
+                        addOption(select, '', t('rule.sceneChoose'));
+                        scenes.forEach(function (scene) {
+                            addOption(select, String(scene.code), getSceneLabel(scene));
+                        });
+                        select.disabled = false;
+                    }
+
+                    if (current && !hasCurrent) {
+                        addOption(select, current, t('rule.sceneSavedOption', { code: current }));
+                        select.disabled = false;
+                    }
+
+                    select.value = current;
+                }
+
+                function updateAdvancedFields(row, openDetails) {
+                    var actionSelect = row.querySelector('[data-role="action"]');
+
+                    if (!actionSelect) {
+                        return;
+                    }
+
+                    var action = normalizeActionValue(actionSelect.value);
+                    var colorField = row.querySelector('[data-role="colorField"]');
+                    var sceneField = row.querySelector('[data-role="sceneField"]');
+                    var dimField = row.querySelector('[data-role="dimField"]');
+                    var offWarning = row.querySelector('[data-role="offWarning"]');
+                    var advanced = row.querySelector('[data-role="advanced"]');
+
+                    if (colorField) {
+                        colorField.style.display = action === 'color' ? '' : 'none';
+                    }
+
+                    if (sceneField) {
+                        sceneField.style.display = action === 'scene' ? '' : 'none';
+                    }
+
+                    if (dimField) {
+                        dimField.style.display = action === 'dim' || action === 'color' ? '' : 'none';
+                    }
+
+                    if (offWarning) {
+                        offWarning.style.display = action === 'off' ? '' : 'none';
+                    }
+
+                    if (action === 'scene') {
+                        populateSceneSelect(row);
+                    }
+
+                    if (openDetails && advanced) {
+                        advanced.open = true;
+                    }
                 }
 
                 function testDevice(row, button) {
@@ -914,9 +1144,77 @@
                         t('rule.manualDescription')));
                     grid.appendChild(manualField);
 
+                    var advanced = createElement('details', 'goveeAdvanced');
+                    advanced.setAttribute('data-role', 'advanced');
+                    advanced.appendChild(createElement('summary', null, t('rule.advanced')));
+                    var advancedContent = createElement('div', 'goveeAdvancedContent');
+
+                    var actionField = createElement('div', 'goveeField');
+                    var actionLabel = createElement('label', null, t('rule.actionLabel'));
+                    var actionSelect = createEmbySelect('govee-action-' + index);
+                    actionSelect.setAttribute('data-role', 'action');
+                    addOption(actionSelect, 'dim', t('rule.actionDim'));
+                    addOption(actionSelect, 'color', t('rule.actionColor'));
+                    addOption(actionSelect, 'scene', t('rule.actionScene'));
+                    addOption(actionSelect, 'off', t('rule.actionOff'));
+                    actionSelect.value = normalizeActionValue(mapping.Action);
+                    actionLabel.htmlFor = actionSelect.id;
+                    actionField.appendChild(actionLabel);
+                    actionField.appendChild(actionSelect);
+                    advancedContent.appendChild(actionField);
+
+                    var colorField = createElement('div', 'goveeField');
+                    colorField.setAttribute('data-role', 'colorField');
+                    var colorLabel = createElement('label', null, t('rule.colorLabel'));
+                    var colorInput = document.createElement('input');
+                    colorInput.type = 'color';
+                    colorInput.id = 'govee-color-' + index;
+                    colorInput.className = 'goveeColorInput';
+                    colorInput.setAttribute('data-role', 'color');
+                    colorInput.value = normalizeColorValue(mapping.ColorHex);
+                    colorLabel.htmlFor = colorInput.id;
+                    var colorRow = createElement('div', 'goveeColorRow');
+                    var colorValue = createElement('span', 'goveeColorValue', colorInput.value.toUpperCase());
+                    colorValue.setAttribute('data-role', 'colorValue');
+                    colorRow.appendChild(colorInput);
+                    colorRow.appendChild(colorValue);
+                    colorField.appendChild(colorLabel);
+                    colorField.appendChild(colorRow);
+                    colorField.appendChild(createElement('div', 'fieldDescription', t('rule.colorDescription')));
+                    advancedContent.appendChild(colorField);
+
+                    var sceneField = createElement('div', 'goveeField');
+                    sceneField.setAttribute('data-role', 'sceneField');
+                    var sceneLabel = createElement('label', null, t('rule.sceneLabel'));
+                    var sceneSelect = createEmbySelect('govee-scene-' + index);
+                    sceneSelect.setAttribute('data-role', 'scene');
+                    row.dataset.sceneCode = mapping.SceneCode ? String(mapping.SceneCode) : '';
+                    sceneLabel.htmlFor = sceneSelect.id;
+                    sceneField.appendChild(sceneLabel);
+                    sceneField.appendChild(sceneSelect);
+                    sceneField.appendChild(createElement('div', 'fieldDescription', t('rule.sceneDescription')));
+                    advancedContent.appendChild(sceneField);
+
+                    advancedContent.appendChild(createElement(
+                        'div',
+                        'fieldDescription goveeSpanAll',
+                        t('rule.actionDescription')));
+
+                    var offWarning = createElement(
+                        'div',
+                        'fieldDescription goveeSpanAll',
+                        t('rule.offWarning'));
+                    offWarning.setAttribute('data-role', 'offWarning');
+                    offWarning.style.display = 'none';
+                    advancedContent.appendChild(offWarning);
+
+                    advanced.appendChild(advancedContent);
+                    grid.appendChild(advanced);
+
                     var numbers = createElement('div', 'goveeNumbers');
 
                     var dimField = createElement('div', 'goveeField');
+                    dimField.setAttribute('data-role', 'dimField');
                     var dimLabel = createElement('label', null, t('rule.dimLabel'));
                     var dimInput = createEmbyInput('govee-dim-' + index, 'number');
                     dimInput.setAttribute('data-role', 'dim');
@@ -960,13 +1258,33 @@
                     }
 
                     deviceSelect.addEventListener('change', function () {
+                        row.dataset.deviceName = '';
+                        row.dataset.sceneCode = '';
+                        var sceneSelect = row.querySelector('[data-role="scene"]');
+                        if (sceneSelect) {
+                            sceneSelect.value = '';
+                        }
                         toggleManualField(row);
+                        updateAdvancedFields(row, false);
                         setTestStatus(row, '');
                     });
 
                     manualInput.addEventListener('input', function () {
                         row.dataset.deviceName = '';
+                        updateAdvancedFields(row, false);
                         setTestStatus(row, '');
+                    });
+
+                    actionSelect.addEventListener('change', function () {
+                        updateAdvancedFields(row, normalizeActionValue(actionSelect.value) !== 'dim');
+                    });
+
+                    colorInput.addEventListener('input', function () {
+                        colorValue.textContent = colorInput.value.toUpperCase();
+                    });
+
+                    sceneSelect.addEventListener('change', function () {
+                        row.dataset.sceneCode = sceneSelect.value || '';
                     });
 
                     testButton.addEventListener('click', function () {
@@ -980,6 +1298,7 @@
 
                     mappingList.appendChild(row);
                     toggleManualField(row);
+                    updateAdvancedFields(row, actionSelect.value !== 'dim');
                     renumberRules();
                 }
 
@@ -1073,6 +1392,9 @@
                         var deviceSelect = row.querySelector('[data-role="device"]');
                         var clientSelect = row.querySelector('[data-role="jellyfinDevice"]');
                         var manualInput = row.querySelector('[data-role="manualIp"]');
+                        var actionSelect = row.querySelector('[data-role="action"]');
+                        var colorInput = row.querySelector('[data-role="color"]');
+                        var sceneSelect = row.querySelector('[data-role="scene"]');
                         var userId = userSelect.value;
                         var ip = getRuleIp(row);
 
@@ -1091,9 +1413,29 @@
                             };
                         }
 
-                        var dim = parsePercent(row.querySelector('[data-role="dim"]').value);
+                        var action = normalizeActionValue(actionSelect ? actionSelect.value : 'dim');
+                        var dimInput = row.querySelector('[data-role="dim"]');
+                        var dim = parsePercent(dimInput.value);
+                        if ((action === 'dim' || action === 'color') && dim === null) {
+                            return { error: t('validation.dimRange', { position: position }), focus: dimInput };
+                        }
+
                         if (dim === null) {
-                            return { error: t('validation.dimRange', { position: position }), focus: row.querySelector('[data-role="dim"]') };
+                            dim = 20;
+                        }
+
+                        var colorHex = normalizeColorValue(colorInput ? colorInput.value : '');
+                        if (action === 'color' && !/^#[0-9a-f]{6}$/i.test(colorHex)) {
+                            return { error: t('validation.colorInvalid', { position: position }), focus: colorInput };
+                        }
+
+                        var sceneCode = parseInt(sceneSelect ? sceneSelect.value : '', 10);
+                        if (!isFinite(sceneCode) || sceneCode <= 0) {
+                            sceneCode = 0;
+                        }
+
+                        if (action === 'scene' && (sceneCode <= 0 || sceneCode > 255)) {
+                            return { error: t('validation.sceneMissing', { position: position }), focus: sceneSelect };
                         }
 
                         var restore = parsePercent(row.querySelector('[data-role="restore"]').value);
@@ -1127,6 +1469,9 @@
                             JellyfinAppName: jellyfinAppName,
                             DeviceIp: ip,
                             DeviceName: deviceName,
+                            Action: action,
+                            ColorHex: colorHex,
+                            SceneCode: sceneCode,
                             DimBrightness: dim,
                             RestoreBrightness: restore,
                             Enabled: row.querySelector('[data-role="enabled"]').checked

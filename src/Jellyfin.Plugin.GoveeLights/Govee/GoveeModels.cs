@@ -68,9 +68,38 @@ public sealed class GoveeDeviceState
     public int Brightness { get; set; }
 
     /// <summary>
+    /// Gets or sets the RGB color reported by the device.
+    /// </summary>
+    [JsonPropertyName("color")]
+    public GoveeColor Color { get; set; } = new();
+
+    /// <summary>
     /// Gets or sets the color temperature in kelvin, when reported.
     /// </summary>
     [JsonPropertyName("colorTemperature")]
     public int? ColorTemperature { get; set; }
 }
 
+/// <summary>
+/// An RGB color reported by or sent to a Govee device.
+/// </summary>
+public sealed class GoveeColor
+{
+    /// <summary>
+    /// Gets or sets the red channel (0-255).
+    /// </summary>
+    [JsonPropertyName("r")]
+    public int R { get; set; }
+
+    /// <summary>
+    /// Gets or sets the green channel (0-255).
+    /// </summary>
+    [JsonPropertyName("g")]
+    public int G { get; set; }
+
+    /// <summary>
+    /// Gets or sets the blue channel (0-255).
+    /// </summary>
+    [JsonPropertyName("b")]
+    public int B { get; set; }
+}
