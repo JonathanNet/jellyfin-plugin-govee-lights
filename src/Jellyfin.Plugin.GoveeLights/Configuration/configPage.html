@@ -1,0 +1,1249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Govee Lights</title>
+</head>
+<body>
+    <div id="GoveeLightsConfigPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-select,emby-checkbox">
+        <!-- Jellyfin's plugin page loader extracts this element and discards <head>, so styles must live inside it. -->
+        <style>
+            .goveeSettingsGrid {
+                display: grid;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 0.25em 1.5em;
+            }
+
+            .goveeRulesHeader {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: flex-start;
+                justify-content: space-between;
+                gap: 1em;
+            }
+
+            .goveeHeaderButtons {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 0.5em;
+            }
+
+            .goveeRule {
+                margin: 0 0 1em;
+                padding: 1em;
+                border: 1px solid rgba(128, 128, 128, 0.35);
+                border-radius: 0.5em;
+                background: rgba(128, 128, 128, 0.06);
+            }
+
+            .goveeRuleHeader {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 1em;
+                margin-bottom: 0.75em;
+            }
+
+            .goveeRuleTitle {
+                font-weight: 600;
+            }
+
+            .goveeRuleGrid {
+                display: grid;
+                grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+                gap: 0.85em 1.25em;
+                align-items: start;
+            }
+
+            .goveeField {
+                min-width: 0;
+            }
+
+            .goveeField > label {
+                display: block;
+                margin-bottom: 0.35em;
+                font-weight: 600;
+            }
+
+            .goveeField select,
+            .goveeField input[type="text"],
+            .goveeField input[type="number"] {
+                width: 100%;
+                box-sizing: border-box;
+            }
+
+            .goveeField .fieldDescription {
+                margin-top: 0.35em;
+            }
+
+            .goveeSpanAll {
+                grid-column: 1 / -1;
+            }
+
+            .goveeDeviceActions {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: 0.55em;
+                margin-top: 0.5em;
+            }
+
+            .goveeTestStatus {
+                font-size: 0.9em;
+                opacity: 0.85;
+            }
+
+            .goveeNumbers {
+                grid-column: 1 / -1;
+                display: grid;
+                grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(150px, auto);
+                gap: 0.85em 1.25em;
+                align-items: end;
+            }
+
+            .goveeEnableBox {
+                display: flex;
+                align-items: center;
+                gap: 0.5em;
+                min-height: 2.4em;
+                padding-bottom: 0.2em;
+            }
+
+            .goveeEnableBox input {
+                margin: 0;
+                width: 1.15em;
+                height: 1.15em;
+                accent-color: var(--accent, #00a4dc);
+            }
+
+            .goveeSmallButton {
+                min-height: 0 !important;
+                padding: 0.35em 0.8em !important;
+                font-size: 0.9em !important;
+            }
+
+            .goveeEmpty {
+                padding: 0.75em 0;
+            }
+
+            #discoveryStatus {
+                min-height: 1.4em;
+                margin: 0.25em 0 0.75em;
+            }
+
+            @media (max-width: 800px) {
+                .goveeSettingsGrid,
+                .goveeRuleGrid,
+                .goveeNumbers {
+                    grid-template-columns: minmax(0, 1fr);
+                }
+            }
+        </style>
+        <div data-role="content">
+            <div class="content-primary">
+                <form id="GoveeLightsConfigForm">
+                    <div class="verticalSection">
+                        <div class="sectionTitleContainer flex align-items center">
+                            <h2 class="sectionTitle">Govee Lights</h2>
+                        </div>
+                        <p class="fieldDescription" data-i18n="intro">
+                            Dims Govee lights locally over LAN while a selected Jellyfin user is playing. When the user pauses or stops,
+                            brightness is restored automatically. Everything runs on your local network without a cloud account.
+                        </p>
+                    </div>
+
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="Enabled" type="checkbox" is="emby-checkbox" />
+                            <span data-i18n="enable.label">Enable Govee Lights</span>
+                        </label>
+                        <div class="fieldDescription" data-i18n="enable.description">Turn off to temporarily stop all dimming. Lights that are already dimmed are restored immediately.</div>
+                    </div>
+
+                    <div class="goveeSettingsGrid">
+                        <div class="inputContainer">
+                            <label class="inputLabel inputLabelUnfocused" for="FadeDurationMs" data-i18n="fade.label">Fade duration (ms)</label>
+                            <input id="FadeDurationMs" type="number" is="emby-input" min="0" max="10000" step="50" />
+                            <div class="fieldDescription" data-i18n="fade.description">How long dimming and restoration take. 0 is instant. Recommended: 800.</div>
+                        </div>
+                        <div class="inputContainer">
+                            <label class="inputLabel inputLabelUnfocused" for="RestoreDelayMs" data-i18n="restoreDelay.label">Restoration delay (ms)</label>
+                            <input id="RestoreDelayMs" type="number" is="emby-input" min="0" max="30000" step="50" />
+                            <div class="fieldDescription" data-i18n="restoreDelay.description">A short delay prevents the light from flickering at the next episode. Recommended: 750.</div>
+                        </div>
+                    </div>
+
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="OnlyWhenLightIsOn" type="checkbox" is="emby-checkbox" />
+                            <span data-i18n="onlyWhenOn.label">Dim only when the light is on</span>
+                        </label>
+                        <div class="fieldDescription" data-i18n="onlyWhenOn.description">
+                            The plugin asks the device for its status first and skips dimming if the device reports that the light is off.
+                            If the device does not answer status queries, it is dimmed anyway.
+                        </div>
+                    </div>
+
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="RestorePreviousBrightness" type="checkbox" is="emby-checkbox" />
+                            <span data-i18n="restorePrevious.label">Restore previous brightness</span>
+                        </label>
+                        <div class="fieldDescription" data-i18n="restorePrevious.description">
+                            The brightness from before dimming is saved and restored. If it cannot be read from the device,
+                            the "Restore to" value in the rule is used.
+                        </div>
+                    </div>
+
+                    <div class="verticalSection">
+                        <div class="sectionTitleContainer goveeRulesHeader">
+                            <div>
+                                <h2 class="sectionTitle" data-i18n="rules.title">User rules</h2>
+                                <p class="fieldDescription" data-i18n="rules.description">
+                                    When a user is playing (and not paused), the device is dimmed to "Dim to". When the user pauses
+                                    or stops, the light is restored. If several users are linked to the same device, the light is
+                                    restored only when none of them is playing. If a rule has a specific Jellyfin device selected,
+                                    the rule reacts only when that client is playing.
+                                </p>
+                            </div>
+                            <div class="goveeHeaderButtons">
+                                <button is="emby-button" type="button" id="discoverButton" class="raised button-secondary"><span data-i18n="rules.scan">Scan for devices</span></button>
+                                <button is="emby-button" type="button" id="addRuleButton" class="raised button-submit"><span data-i18n="rules.add">Add rule</span></button>
+                            </div>
+                        </div>
+                        <div id="discoveryStatus" class="fieldDescription" role="status" aria-live="polite"></div>
+                        <div id="mappingList"></div>
+                        <div id="mappingEmpty" class="goveeEmpty fieldDescription" data-i18n="rules.empty">
+                            No rules yet. Press "Scan for devices" to find Govee lights on the network, or press "Add rule" and enter the device's IP manually.
+                        </div>
+                    </div>
+
+                    <div>
+                        <button is="emby-button" type="submit" class="raised button-submit block emby-button">
+                            <span data-i18n="save">Save</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        <script type="text/javascript">
+            (function () {
+                'use strict';
+
+                var PLUGIN_ID = '6f1c1a2e-4b0d-45c8-9e57-3e2d8a7b9c10';
+                var root = document.querySelector('#GoveeLightsConfigPage');
+
+                if (!root) {
+                    return;
+                }
+
+                var TRANSLATIONS = {
+                    en: {
+                        'intro': 'Dims Govee lights locally over LAN while a selected Jellyfin user is playing. When the user pauses or stops, brightness is restored automatically. Everything runs on your local network without a cloud account.',
+                        'enable.label': 'Enable Govee Lights',
+                        'enable.description': 'Turn off to temporarily stop all dimming. Lights that are already dimmed are restored immediately.',
+                        'fade.label': 'Fade duration (ms)',
+                        'fade.description': 'How long dimming and restoration take. 0 is instant. Recommended: 800.',
+                        'restoreDelay.label': 'Restoration delay (ms)',
+                        'restoreDelay.description': 'A short delay prevents the light from flickering at the next episode. Recommended: 750.',
+                        'onlyWhenOn.label': 'Dim only when the light is on',
+                        'onlyWhenOn.description': 'The plugin asks the device for its status first and skips dimming if the device reports that the light is off. If the device does not answer status queries, it is dimmed anyway.',
+                        'restorePrevious.label': 'Restore previous brightness',
+                        'restorePrevious.description': 'The brightness from before dimming is saved and restored. If it cannot be read from the device, the "Restore to" value in the rule is used.',
+                        'rules.title': 'User rules',
+                        'rules.description': 'When a user is playing (and not paused), the device is dimmed to "Dim to". When the user pauses or stops, the light is restored. If several users are linked to the same device, the light is restored only when none of them is playing. If a rule has a specific Jellyfin device selected, the rule reacts only when that client is playing.',
+                        'rules.scan': 'Scan for devices',
+                        'rules.add': 'Add rule',
+                        'rules.empty': 'No rules yet. Press "Scan for devices" to find Govee lights on the network, or press "Add rule" and enter the device\'s IP manually.',
+                        'save': 'Save',
+                        'common.unknownDevice': 'Unknown device',
+                        'common.goveeDevice': 'Govee device',
+                        'common.savedDevice': 'saved device',
+                        'jellyfin.allDevices': 'All Jellyfin devices (no restriction)',
+                        'jellyfin.savedDevice': 'Saved Jellyfin device',
+                        'jellyfin.savedSuffix': '(saved)',
+                        'device.choose': 'Choose Govee device…',
+                        'device.manualOption': 'Enter IP manually…',
+                        'rule.title': 'Rule',
+                        'rule.remove': 'Remove',
+                        'rule.userLabel': 'Jellyfin user',
+                        'rule.userPlaceholder': 'Choose Jellyfin user…',
+                        'rule.deviceLabel': 'Govee device',
+                        'rule.test': 'Test device',
+                        'rule.clientLabel': 'Jellyfin device (optional)',
+                        'rule.clientDescription': 'Choose e.g. "Bedroom › Wholphin …" to react only when that Jellyfin client is playing. Choose "All Jellyfin devices" to react to all devices for the user.',
+                        'rule.manualLabel': 'Device IP address',
+                        'rule.manualDescription': 'The IPv4 address of the Govee device. LAN Control must be enabled in Govee Home, and the device must be on the same network as Jellyfin.',
+                        'rule.dimLabel': 'Dim to (%)',
+                        'rule.dimDescription': 'Brightness while playing.',
+                        'rule.restoreLabel': 'Restore to (%)',
+                        'rule.restoreDescription': 'Used if the previous brightness cannot be read.',
+                        'rule.enabled': 'Rule active',
+                        'test.invalidIp': 'Enter a valid IPv4 address first.',
+                        'test.testing': 'Testing {ip}…',
+                        'test.connected': 'Connected: the light is {state}.',
+                        'test.on': 'on, {brightness}% brightness',
+                        'test.off': 'off',
+                        'test.noResponse': 'No response from the device.',
+                        'test.failed': 'Could not test the device. Please try again.',
+                        'discover.scanning': 'Scanning…',
+                        'discover.searching': 'Searching for Govee devices on the network… (up to 5 seconds)',
+                        'discover.none': 'No Govee devices responded. Check that LAN Control is enabled in Govee Home and that the device is on the same network. You can also enter the IP manually in a rule.',
+                        'discover.foundOne': 'Found 1 device. Choose the device in the rules below.',
+                        'discover.foundMany': 'Found {count} devices. Choose the device in the rules below.',
+                        'discover.failed': 'The scan failed. Try again, or enter the device\'s IP manually in a rule.',
+                        'validation.userMissing': 'Rule {position} is missing a Jellyfin user.',
+                        'validation.deviceMissing': 'Rule {position} is missing a Govee device or IP address.',
+                        'validation.invalidIp': 'Rule {position} has an invalid IPv4 address: {ip}',
+                        'validation.dimRange': 'Rule {position}: "Dim to" must be a number between 1 and 100.',
+                        'validation.restoreRange': 'Rule {position}: "Restore to" must be a number between 1 and 100.',
+                        'validation.fadeRange': 'Fade duration must be a number between 0 and 10000.',
+                        'validation.restoreDelayRange': 'Restoration delay must be a number between 0 and 30000.',
+                        'error.save': 'Could not save the settings. Check that you are logged in as an administrator and try again.',
+                        'error.load': 'Could not load the plugin settings. Reload the page and try again.',
+                        'api.invalid_ip': 'Enter a valid IPv4 address.',
+                        'api.udp_listen_failed': 'Jellyfin cannot listen on UDP port 4002. The port is probably in use by another program.',
+                        'api.scan_send_failed': 'Could not send the UDP scan on the network. Check that the Jellyfin server has access to the LAN.',
+                        'api.no_response': 'No response from the device. Check the IP address, that LAN Control is enabled in Govee Home, and that the device is on the same network.'
+                    },
+                    da: {
+                        'intro': 'Dæmper Govee-lys lokalt via LAN, mens en valgt Jellyfin-bruger afspiller. Når brugeren pauser eller stopper, gendannes lysstyrken automatisk. Alt foregår på dit lokale netværk uden cloud-konto.',
+                        'enable.label': 'Aktivér Govee Lights',
+                        'enable.description': 'Slå fra for midlertidigt at stoppe al dæmpning. Lys, der allerede er dæmpet, gendannes straks.',
+                        'fade.label': 'Overgangstid (ms)',
+                        'fade.description': 'Hvor lang tid dæmpning og gendannelse tager. 0 er øjeblikkeligt. Anbefalet: 800.',
+                        'restoreDelay.label': 'Forsinkelse før gendannelse (ms)',
+                        'restoreDelay.description': 'En kort forsinkelse undgår, at lyset blinker ved næste afsnit eller episode. Anbefalet: 750.',
+                        'onlyWhenOn.label': 'Dæmp kun, når lyset er tændt',
+                        'onlyWhenOn.description': 'Plugin\'et spørger enheden om dens status først og springer dæmpning over, hvis lyset er slukket. Hvis enheden ikke svarer på status, dæmpes den alligevel.',
+                        'restorePrevious.label': 'Gendan den tidligere lysstyrke',
+                        'restorePrevious.description': 'Lysstyrken før dæmpning gemmes og gendannes. Hvis den ikke kan aflæses fra enheden, bruges værdien "Gendan til" i reglen.',
+                        'rules.title': 'Brugerregler',
+                        'rules.description': 'Når en bruger afspiller (og ikke har pause), dæmpes enheden til "Dæmp til". Når brugeren pauser eller stopper, gendannes lyset. Er flere brugere koblet til samme enhed, gendannes lyset først, når ingen af dem afspiller. Har en regel valgt en bestemt Jellyfin-enhed, reagerer reglen kun, når netop den klient afspiller.',
+                        'rules.scan': 'Scan efter enheder',
+                        'rules.add': 'Tilføj regel',
+                        'rules.empty': 'Ingen regler endnu. Tryk på "Scan efter enheder" for at finde Govee-lys på netværket, eller tryk på "Tilføj regel" og indtast enhedens IP manuelt.',
+                        'save': 'Gem',
+                        'common.unknownDevice': 'Ukendt enhed',
+                        'common.goveeDevice': 'Govee-enhed',
+                        'common.savedDevice': 'gemt enhed',
+                        'jellyfin.allDevices': 'Alle Jellyfin-enheder (ingen begrænsning)',
+                        'jellyfin.savedDevice': 'Gemt Jellyfin-enhed',
+                        'jellyfin.savedSuffix': '(gemt)',
+                        'device.choose': 'Vælg Govee-enhed…',
+                        'device.manualOption': 'Indtast IP manuelt…',
+                        'rule.title': 'Regel',
+                        'rule.remove': 'Fjern',
+                        'rule.userLabel': 'Jellyfin-bruger',
+                        'rule.userPlaceholder': 'Vælg Jellyfin-bruger…',
+                        'rule.deviceLabel': 'Govee-enhed',
+                        'rule.test': 'Test enhed',
+                        'rule.clientLabel': 'Jellyfin-enhed (valgfri)',
+                        'rule.clientDescription': 'Vælg f.eks. "Soveværelse › Wholphin …" for kun at reagere, når netop den Jellyfin-klient afspiller. Vælg "Alle Jellyfin-enheder" for at reagere på alle enheder for brugeren.',
+                        'rule.manualLabel': 'Enhedens IP-adresse',
+                        'rule.manualDescription': 'IPv4-adressen på Govee-enheden. LAN-kontrol skal være slået til i Govee Home, og enheden skal være på samme netværk som Jellyfin.',
+                        'rule.dimLabel': 'Dæmp til (%)',
+                        'rule.dimDescription': 'Lysstyrke mens der afspilles.',
+                        'rule.restoreLabel': 'Gendan til (%)',
+                        'rule.restoreDescription': 'Bruges, hvis den tidligere lysstyrke ikke kan aflæses.',
+                        'rule.enabled': 'Regel aktiv',
+                        'test.invalidIp': 'Indtast en gyldig IPv4-adresse først.',
+                        'test.testing': 'Tester {ip}…',
+                        'test.connected': 'Forbundet: lyset er {state}.',
+                        'test.on': 'tændt, {brightness}% lysstyrke',
+                        'test.off': 'slukket',
+                        'test.noResponse': 'Ingen svar fra enheden.',
+                        'test.failed': 'Kunne ikke teste enheden. Prøv igen.',
+                        'discover.scanning': 'Scanner…',
+                        'discover.searching': 'Søger efter Govee-enheder på netværket… (op til 5 sekunder)',
+                        'discover.none': 'Ingen Govee-enheder svarede. Kontroller, at LAN-kontrol er slået til i Govee Home, og at enheden er på samme netværk. Du kan også indtaste IP manuelt i en regel.',
+                        'discover.foundOne': 'Fandt 1 enhed. Vælg enheden i reglerne herunder.',
+                        'discover.foundMany': 'Fandt {count} enheder. Vælg enheden i reglerne herunder.',
+                        'discover.failed': 'Scanningen fejlede. Prøv igen, eller indtast enhedens IP manuelt i en regel.',
+                        'validation.userMissing': 'Regel {position} mangler en Jellyfin-bruger.',
+                        'validation.deviceMissing': 'Regel {position} mangler en Govee-enhed eller IP-adresse.',
+                        'validation.invalidIp': 'Regel {position} har en ugyldig IPv4-adresse: {ip}',
+                        'validation.dimRange': 'Regel {position}: "Dæmp til" skal være et tal mellem 1 og 100.',
+                        'validation.restoreRange': 'Regel {position}: "Gendan til" skal være et tal mellem 1 og 100.',
+                        'validation.fadeRange': 'Overgangstid skal være et tal mellem 0 og 10000.',
+                        'validation.restoreDelayRange': 'Forsinkelse før gendannelse skal være et tal mellem 0 og 30000.',
+                        'error.save': 'Kunne ikke gemme indstillingerne. Kontroller, at du er logget ind som administrator, og prøv igen.',
+                        'error.load': 'Kunne ikke indlæse plugin-indstillingerne. Genindlæs siden, og prøv igen.',
+                        'api.invalid_ip': 'Indtast en gyldig IPv4-adresse.',
+                        'api.udp_listen_failed': 'Jellyfin kan ikke lytte på UDP-port 4002. Porten er sandsynligvis optaget af et andet program.',
+                        'api.scan_send_failed': 'Kunne ikke sende UDP-scanning på netværket. Kontroller, at Jellyfin-serveren har adgang til LAN\'et.',
+                        'api.no_response': 'Ingen svar fra enheden. Kontroller IP-adressen, at LAN-kontrol er slået til i Govee Home, og at enheden er på samme netværk.'
+                    }
+                };
+
+                function getLanguage() {
+                    var culture = document.documentElement.getAttribute('lang')
+                        || document.documentElement.getAttribute('data-culture')
+                        || navigator.language
+                        || 'en';
+
+                    return String(culture).toLowerCase().indexOf('da') === 0 ? 'da' : 'en';
+                }
+
+                function t(key, values) {
+                    var table = TRANSLATIONS[getLanguage()] || TRANSLATIONS.en;
+                    var text = table[key];
+
+                    if (text === undefined) {
+                        text = TRANSLATIONS.en[key];
+                    }
+
+                    if (text === undefined) {
+                        return key;
+                    }
+
+                    if (values) {
+                        Object.keys(values).forEach(function (name) {
+                            text = text.split('{' + name + '}').join(String(values[name]));
+                        });
+                    }
+
+                    return text;
+                }
+
+                function applyStaticText() {
+                    Array.prototype.forEach.call(root.querySelectorAll('[data-i18n]'), function (node) {
+                        node.textContent = t(node.getAttribute('data-i18n'));
+                    });
+                }
+
+                function translateApiError(result, fallbackKey) {
+                    var code = result && (result.errorCode || result.ErrorCode);
+
+                    if (code) {
+                        var key = 'api.' + String(code).toLowerCase();
+                        var translated = t(key);
+
+                        if (translated !== key) {
+                            return translated;
+                        }
+                    }
+
+                    return (result && (result.error || result.Error)) || t(fallbackKey);
+                }
+
+                var form = root.querySelector('#GoveeLightsConfigForm');
+                var mappingList = root.querySelector('#mappingList');
+                var mappingEmpty = root.querySelector('#mappingEmpty');
+                var discoveryStatus = root.querySelector('#discoveryStatus');
+                var discoverButton = root.querySelector('#discoverButton');
+                var addRuleButton = root.querySelector('#addRuleButton');
+
+                var users = [];
+                var availableDevices = [];
+                var jellyfinDevices = [];
+                var ruleCounter = 0;
+
+                function createElement(tagName, className, text) {
+                    var node = document.createElement(tagName);
+
+                    if (className) {
+                        node.className = className;
+                    }
+
+                    if (text !== undefined && text !== null) {
+                        node.textContent = text;
+                    }
+
+                    return node;
+                }
+
+                function createEmbySelect(id) {
+                    // Native controls are used for dynamically added rows: Jellyfin's
+                    // customized built-in elements cannot be constructed with the
+                    // createElement(tag, { is: ... }) signature in Jellyfin Web 12.
+                    var select = document.createElement('select');
+                    select.id = id;
+                    select.className = 'emby-select-withcolor emby-select';
+                    return select;
+                }
+
+                function createEmbyInput(id, type) {
+                    var input = document.createElement('input');
+                    input.id = id;
+                    input.type = type;
+                    input.className = 'emby-input';
+                    return input;
+                }
+
+                function createEmbyCheckbox(id) {
+                    var input = document.createElement('input');
+                    input.id = id;
+                    input.type = 'checkbox';
+                    return input;
+                }
+
+                function createButton(text, className) {
+                    var button = document.createElement('button');
+                    button.type = 'button';
+                    button.className = className + ' emby-button';
+                    button.appendChild(createElement('span', null, text));
+                    return button;
+                }
+
+                function addOption(select, value, text) {
+                    var option = document.createElement('option');
+                    option.value = value;
+                    option.textContent = text;
+                    select.appendChild(option);
+                }
+
+                function sameIp(a, b) {
+                    return String(a || '').toLowerCase() === String(b || '').toLowerCase();
+                }
+
+                function isValidIpv4(value) {
+                    var match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(String(value || '').trim());
+
+                    if (!match) {
+                        return false;
+                    }
+
+                    for (var i = 1; i <= 4; i++) {
+                        var octet = parseInt(match[i], 10);
+
+                        if (isNaN(octet) || octet < 0 || octet > 255) {
+                            return false;
+                        }
+
+                        if (i === 1 && (octet === 0 || octet >= 224)) {
+                            return false;
+                        }
+                    }
+
+                    return true;
+                }
+
+                function parsePercent(value) {
+                    if (value === '' || value === null || value === undefined) {
+                        return null;
+                    }
+
+                    var number = Number(value);
+
+                    if (!isFinite(number)) {
+                        return null;
+                    }
+
+                    number = Math.round(number);
+                    return number >= 1 && number <= 100 ? number : null;
+                }
+
+                function parseIntegerInRange(value, minimum, maximum) {
+                    if (value === '' || value === null || value === undefined) {
+                        return null;
+                    }
+
+                    var number = Number(value);
+
+                    if (!isFinite(number)) {
+                        return null;
+                    }
+
+                    number = Math.round(number);
+                    return number >= minimum && number <= maximum ? number : null;
+                }
+
+                function findDevice(ip) {
+                    for (var i = 0; i < availableDevices.length; i++) {
+                        if (sameIp(availableDevices[i].ip, ip)) {
+                            return availableDevices[i];
+                        }
+                    }
+
+                    return null;
+                }
+
+                function findJellyfinDevice(id) {
+                    var wanted = String(id || '');
+
+                    for (var i = 0; i < jellyfinDevices.length; i++) {
+                        if (String(jellyfinDevices[i].id) === wanted) {
+                            return jellyfinDevices[i];
+                        }
+                    }
+
+                    return null;
+                }
+
+                function formatJellyfinDevice(device) {
+                    var name = device.name || t('common.unknownDevice');
+                    return device.app ? name + ' › ' + device.app : name;
+                }
+
+                function normalizeJellyfinDevices(result) {
+                    var items = result && (result.Items || result.items)
+                        ? (result.Items || result.items)
+                        : (Array.isArray(result) ? result : []);
+                    var byId = {};
+
+                    items.forEach(function (device) {
+                        if (!device) {
+                            return;
+                        }
+
+                        var id = device.Id || device.id;
+
+                        if (!id) {
+                            return;
+                        }
+
+                        id = String(id);
+
+                        var name = String(
+                            device.CustomName || device.customName
+                            || device.Name || device.name
+                            || ''
+                        ).trim() || t('common.unknownDevice');
+
+                        var appParts = [];
+                        var appName = device.AppName || device.appName;
+                        var appVersion = device.AppVersion || device.appVersion;
+
+                        if (appName) {
+                            appParts.push(String(appName).trim());
+                        }
+
+                        if (appVersion) {
+                            appParts.push(String(appVersion).trim());
+                        }
+
+                        var lastActivity = device.DateLastActivity || device.dateLastActivity;
+
+                        byId[id] = {
+                            id: id,
+                            name: name,
+                            app: appParts.join(' ').trim(),
+                            lastActivity: lastActivity ? (Date.parse(lastActivity) || 0) : 0
+                        };
+                    });
+
+                    var seenLabels = {};
+
+                    return Object.keys(byId).map(function (key) {
+                        return byId[key];
+                    }).sort(function (a, b) {
+                        if (b.lastActivity !== a.lastActivity) {
+                            return b.lastActivity - a.lastActivity;
+                        }
+
+                        return formatJellyfinDevice(a).localeCompare(formatJellyfinDevice(b), getLanguage());
+                    }).filter(function (device) {
+                        // Jellyfin keeps historical records for reconnects and reinstalls.
+                        // Collapse identical labels and keep the most recently active id.
+                        var label = formatJellyfinDevice(device).toLowerCase();
+
+                        if (seenLabels[label]) {
+                            return false;
+                        }
+
+                        seenLabels[label] = true;
+                        return true;
+                    });
+                }
+
+                function populateJellyfinDeviceSelect(select, selectedId, savedName, savedApp) {
+                    select.innerHTML = '';
+                    addOption(select, '', t('jellyfin.allDevices'));
+
+                    var foundSelected = false;
+
+                    jellyfinDevices.forEach(function (device) {
+                        addOption(select, device.id, formatJellyfinDevice(device));
+
+                        if (selectedId && device.id === selectedId) {
+                            foundSelected = true;
+                        }
+                    });
+
+                    if (selectedId && !foundSelected) {
+                        var name = savedName || t('jellyfin.savedDevice');
+                        var label = savedApp ? name + ' › ' + savedApp : name;
+                        addOption(select, selectedId, label + ' ' + t('jellyfin.savedSuffix'));
+                    }
+
+                    select.value = selectedId || '';
+                }
+
+                function findUserId(value) {
+                    var wanted = String(value || '').toLowerCase();
+
+                    for (var i = 0; i < users.length; i++) {
+                        if (String(users[i].Id || '').toLowerCase() === wanted) {
+                            return users[i].Id;
+                        }
+                    }
+
+                    return '';
+                }
+
+                function formatDevice(device) {
+                    var name = device.sku || t('common.goveeDevice');
+                    return device.ip + ' · ' + name;
+                }
+
+                function ipSortValue(ip) {
+                    var parts = String(ip || '').split('.');
+                    var value = 0;
+
+                    for (var i = 0; i < 4; i++) {
+                        value = (value * 256) + (parseInt(parts[i], 10) || 0);
+                    }
+
+                    return value;
+                }
+
+                function mergeDevices(newDevices) {
+                    var byIp = {};
+
+                    availableDevices.concat(newDevices || []).forEach(function (device) {
+                        if (device && device.ip) {
+                            byIp[String(device.ip).toLowerCase()] = {
+                                ip: String(device.ip),
+                                sku: device.sku || '',
+                                device: device.device || ''
+                            };
+                        }
+                    });
+
+                    availableDevices = Object.keys(byIp).map(function (key) {
+                        return byIp[key];
+                    }).sort(function (a, b) {
+                        return ipSortValue(a.ip) - ipSortValue(b.ip);
+                    });
+
+                    var rows = mappingList.querySelectorAll('.goveeRule');
+                    Array.prototype.forEach.call(rows, refreshDeviceOptions);
+                }
+
+                function populateDeviceSelect(select, selectedIp, fallbackName) {
+                    select.innerHTML = '';
+                    addOption(select, '', t('device.choose'));
+
+                    var foundSelected = false;
+
+                    availableDevices.forEach(function (device) {
+                        addOption(select, device.ip, formatDevice(device));
+
+                        if (selectedIp && sameIp(device.ip, selectedIp)) {
+                            foundSelected = true;
+                        }
+                    });
+
+                    if (selectedIp && !foundSelected) {
+                        addOption(select, selectedIp, selectedIp + ' · ' + (fallbackName || t('common.savedDevice')));
+                    }
+
+                    addOption(select, '__manual__', t('device.manualOption'));
+
+                    if (selectedIp) {
+                        select.value = selectedIp;
+                    } else {
+                        select.value = '';
+                    }
+                }
+
+                function toggleManualField(row) {
+                    var select = row.querySelector('[data-role="device"]');
+                    var manualField = row.querySelector('[data-role="manualField"]');
+
+                    if (!select || !manualField) {
+                        return;
+                    }
+
+                    manualField.style.display = select.value === '__manual__' ? '' : 'none';
+                }
+
+                function refreshDeviceOptions(row) {
+                    var select = row.querySelector('[data-role="device"]');
+                    var wasManual = select.value === '__manual__';
+                    var selectedIp = wasManual ? '' : select.value;
+
+                    populateDeviceSelect(select, selectedIp, row.dataset.deviceName || '');
+
+                    if (wasManual) {
+                        select.value = '__manual__';
+                    }
+
+                    toggleManualField(row);
+                }
+
+                function setTestStatus(row, text) {
+                    var status = row.querySelector('[data-role="testStatus"]');
+
+                    if (status) {
+                        status.textContent = text || '';
+                    }
+                }
+
+                function getRuleIp(row) {
+                    var select = row.querySelector('[data-role="device"]');
+                    var manualInput = row.querySelector('[data-role="manualIp"]');
+
+                    if (select.value === '__manual__') {
+                        return manualInput.value.trim();
+                    }
+
+                    return select.value;
+                }
+
+                function testDevice(row, button) {
+                    var ip = getRuleIp(row);
+
+                    if (!isValidIpv4(ip)) {
+                        setTestStatus(row, t('test.invalidIp'));
+                        return;
+                    }
+
+                    button.disabled = true;
+                    setTestStatus(row, t('test.testing', { ip: ip }));
+
+                    ApiClient.ajax({
+                        type: 'POST',
+                        url: ApiClient.getUrl('Plugins/GoveeLights/Test'),
+                        data: JSON.stringify({ ip: ip }),
+                        contentType: 'application/json',
+                        dataType: 'json'
+                    }).then(function (result) {
+                        if (result && result.reachable) {
+                            var stateText = result.on
+                                ? t('test.on', { brightness: result.brightness })
+                                : t('test.off');
+                            setTestStatus(row, t('test.connected', { state: stateText }));
+                        } else {
+                            setTestStatus(row, translateApiError(result, 'test.noResponse'));
+                        }
+                    }).catch(function () {
+                        setTestStatus(row, t('test.failed'));
+                    }).then(function () {
+                        button.disabled = false;
+                    });
+                }
+
+                function addRule(mapping) {
+                    mapping = mapping || {};
+                    ruleCounter++;
+
+                    var index = ruleCounter;
+                    var row = createElement('div', 'goveeRule');
+                    row.dataset.deviceName = mapping.DeviceName || '';
+                    row.dataset.jellyfinDeviceName = mapping.JellyfinDeviceName || '';
+                    row.dataset.jellyfinAppName = mapping.JellyfinAppName || '';
+
+                    var header = createElement('div', 'goveeRuleHeader');
+                    var title = createElement('span', 'goveeRuleTitle', t('rule.title'));
+                    var removeButton = createButton(t('rule.remove'), 'raised button-secondary goveeSmallButton');
+                    removeButton.setAttribute('data-role', 'remove');
+                    header.appendChild(title);
+                    header.appendChild(removeButton);
+                    row.appendChild(header);
+
+                    var grid = createElement('div', 'goveeRuleGrid');
+
+                    var userField = createElement('div', 'goveeField');
+                    var userLabel = createElement('label', null, t('rule.userLabel'));
+                    var userSelect = createEmbySelect('govee-user-' + index);
+                    userSelect.setAttribute('data-role', 'user');
+                    userLabel.htmlFor = userSelect.id;
+                    addOption(userSelect, '', t('rule.userPlaceholder'));
+                    users.forEach(function (user) {
+                        addOption(userSelect, user.Id, user.Name);
+                    });
+                    userSelect.value = findUserId(mapping.UserId);
+                    userField.appendChild(userLabel);
+                    userField.appendChild(userSelect);
+                    grid.appendChild(userField);
+
+                    var deviceField = createElement('div', 'goveeField');
+                    var deviceLabel = createElement('label', null, t('rule.deviceLabel'));
+                    var deviceSelect = createEmbySelect('govee-device-' + index);
+                    deviceSelect.setAttribute('data-role', 'device');
+                    deviceLabel.htmlFor = deviceSelect.id;
+                    populateDeviceSelect(deviceSelect, mapping.DeviceIp || '', mapping.DeviceName || '');
+                    deviceField.appendChild(deviceLabel);
+                    deviceField.appendChild(deviceSelect);
+
+                    var deviceActions = createElement('div', 'goveeDeviceActions');
+                    var testButton = createButton(t('rule.test'), 'raised button-secondary goveeSmallButton');
+                    testButton.setAttribute('data-role', 'test');
+                    var testStatus = createElement('span', 'goveeTestStatus');
+                    testStatus.setAttribute('data-role', 'testStatus');
+                    testStatus.setAttribute('aria-live', 'polite');
+                    deviceActions.appendChild(testButton);
+                    deviceActions.appendChild(testStatus);
+                    deviceField.appendChild(deviceActions);
+                    grid.appendChild(deviceField);
+
+                    var clientField = createElement('div', 'goveeField goveeSpanAll');
+                    var clientLabel = createElement('label', null, t('rule.clientLabel'));
+                    var clientSelect = createEmbySelect('govee-client-' + index);
+                    clientSelect.setAttribute('data-role', 'jellyfinDevice');
+                    clientLabel.htmlFor = clientSelect.id;
+                    populateJellyfinDeviceSelect(
+                        clientSelect,
+                        mapping.JellyfinDeviceId || '',
+                        mapping.JellyfinDeviceName || '',
+                        mapping.JellyfinAppName || '');
+                    clientField.appendChild(clientLabel);
+                    clientField.appendChild(clientSelect);
+                    clientField.appendChild(createElement(
+                        'div',
+                        'fieldDescription',
+                        t('rule.clientDescription')));
+                    grid.appendChild(clientField);
+
+                    var manualField = createElement('div', 'goveeField goveeSpanAll');
+                    manualField.setAttribute('data-role', 'manualField');
+                    var manualLabel = createElement('label', null, t('rule.manualLabel'));
+                    var manualInput = createEmbyInput('govee-manual-' + index, 'text');
+                    manualInput.setAttribute('data-role', 'manualIp');
+                    manualInput.placeholder = '192.168.1.50';
+                    manualInput.setAttribute('inputmode', 'decimal');
+                    manualInput.setAttribute('autocomplete', 'off');
+                    manualLabel.htmlFor = manualInput.id;
+                    manualField.appendChild(manualLabel);
+                    manualField.appendChild(manualInput);
+                    manualField.appendChild(createElement(
+                        'div',
+                        'fieldDescription',
+                        t('rule.manualDescription')));
+                    grid.appendChild(manualField);
+
+                    var numbers = createElement('div', 'goveeNumbers');
+
+                    var dimField = createElement('div', 'goveeField');
+                    var dimLabel = createElement('label', null, t('rule.dimLabel'));
+                    var dimInput = createEmbyInput('govee-dim-' + index, 'number');
+                    dimInput.setAttribute('data-role', 'dim');
+                    dimInput.min = '1';
+                    dimInput.max = '100';
+                    dimInput.step = '1';
+                    dimInput.value = String(mapping.DimBrightness || 20);
+                    dimLabel.htmlFor = dimInput.id;
+                    dimField.appendChild(dimLabel);
+                    dimField.appendChild(dimInput);
+                    dimField.appendChild(createElement('div', 'fieldDescription', t('rule.dimDescription')));
+                    numbers.appendChild(dimField);
+
+                    var restoreField = createElement('div', 'goveeField');
+                    var restoreLabel = createElement('label', null, t('rule.restoreLabel'));
+                    var restoreInput = createEmbyInput('govee-restore-' + index, 'number');
+                    restoreInput.setAttribute('data-role', 'restore');
+                    restoreInput.min = '1';
+                    restoreInput.max = '100';
+                    restoreInput.step = '1';
+                    restoreInput.value = String(mapping.RestoreBrightness || 100);
+                    restoreLabel.htmlFor = restoreInput.id;
+                    restoreField.appendChild(restoreLabel);
+                    restoreField.appendChild(restoreInput);
+                    restoreField.appendChild(createElement('div', 'fieldDescription', t('rule.restoreDescription')));
+                    numbers.appendChild(restoreField);
+
+                    var enableBox = createElement('label', 'goveeEnableBox');
+                    var enableInput = createEmbyCheckbox('govee-enabled-' + index);
+                    enableInput.setAttribute('data-role', 'enabled');
+                    enableInput.checked = mapping.Enabled !== false;
+                    enableBox.appendChild(enableInput);
+                    enableBox.appendChild(createElement('span', null, t('rule.enabled')));
+                    numbers.appendChild(enableBox);
+
+                    grid.appendChild(numbers);
+                    row.appendChild(grid);
+
+                    if (mapping.DeviceIp) {
+                        manualInput.value = mapping.DeviceIp;
+                    }
+
+                    deviceSelect.addEventListener('change', function () {
+                        toggleManualField(row);
+                        setTestStatus(row, '');
+                    });
+
+                    manualInput.addEventListener('input', function () {
+                        row.dataset.deviceName = '';
+                        setTestStatus(row, '');
+                    });
+
+                    testButton.addEventListener('click', function () {
+                        testDevice(row, testButton);
+                    });
+
+                    removeButton.addEventListener('click', function () {
+                        row.remove();
+                        renumberRules();
+                    });
+
+                    mappingList.appendChild(row);
+                    toggleManualField(row);
+                    renumberRules();
+                }
+
+                function renumberRules() {
+                    var rows = mappingList.querySelectorAll('.goveeRule');
+
+                    Array.prototype.forEach.call(rows, function (row, position) {
+                        var title = row.querySelector('.goveeRuleTitle');
+
+                        if (title) {
+                            title.textContent = t('rule.title') + ' ' + (position + 1);
+                        }
+                    });
+
+                    mappingEmpty.style.display = rows.length === 0 ? '' : 'none';
+                }
+
+                function setButtonLabel(button, text) {
+                    var label = button.querySelector('span');
+
+                    if (label) {
+                        label.textContent = text;
+                    } else {
+                        button.textContent = text;
+                    }
+                }
+
+                function discoverDevices() {
+                    if (discoverButton.disabled) {
+                        return;
+                    }
+
+                    discoverButton.disabled = true;
+                    setButtonLabel(discoverButton, t('discover.scanning'));
+                    discoveryStatus.textContent = t('discover.searching');
+
+                    ApiClient.ajax({
+                        type: 'POST',
+                        url: ApiClient.getUrl('Plugins/GoveeLights/Discover?timeoutMs=5000'),
+                        dataType: 'json'
+                    }).then(function (result) {
+                        var devices = result && result.devices ? result.devices : [];
+                        mergeDevices(devices);
+
+                        if (result && result.error) {
+                            discoveryStatus.textContent = translateApiError(result, 'discover.failed');
+                        } else if (devices.length === 0) {
+                            discoveryStatus.textContent = t('discover.none');
+                        } else if (devices.length === 1) {
+                            discoveryStatus.textContent = t('discover.foundOne');
+                        } else {
+                            discoveryStatus.textContent = t('discover.foundMany', { count: devices.length });
+                        }
+                    }).catch(function () {
+                        discoveryStatus.textContent = t('discover.failed');
+                    }).then(function () {
+                        discoverButton.disabled = false;
+                        setButtonLabel(discoverButton, t('rules.scan'));
+                    });
+                }
+
+                function applyConfig(config) {
+                    config = config || {};
+
+                    root.querySelector('#Enabled').checked = config.Enabled !== false;
+                    root.querySelector('#FadeDurationMs').value = String(typeof config.FadeDurationMs === 'number' ? config.FadeDurationMs : 800);
+                    root.querySelector('#RestoreDelayMs').value = String(typeof config.RestoreDelayMs === 'number' ? config.RestoreDelayMs : 750);
+                    root.querySelector('#OnlyWhenLightIsOn').checked = config.OnlyWhenLightIsOn !== false;
+                    root.querySelector('#RestorePreviousBrightness').checked = config.RestorePreviousBrightness !== false;
+
+                    mappingList.innerHTML = '';
+                    ruleCounter = 0;
+
+                    var mappings = config.Mappings || [];
+
+                    mappings.forEach(function (mapping) {
+                        addRule(mapping);
+                    });
+
+                    renumberRules();
+                }
+
+                function collectMappings() {
+                    var rows = mappingList.querySelectorAll('.goveeRule');
+                    var mappings = [];
+
+                    for (var i = 0; i < rows.length; i++) {
+                        var row = rows[i];
+                        var position = i + 1;
+                        var userSelect = row.querySelector('[data-role="user"]');
+                        var deviceSelect = row.querySelector('[data-role="device"]');
+                        var clientSelect = row.querySelector('[data-role="jellyfinDevice"]');
+                        var manualInput = row.querySelector('[data-role="manualIp"]');
+                        var userId = userSelect.value;
+                        var ip = getRuleIp(row);
+
+                        if (!userId) {
+                            return { error: t('validation.userMissing', { position: position }), focus: userSelect };
+                        }
+
+                        if (!ip) {
+                            return { error: t('validation.deviceMissing', { position: position }), focus: deviceSelect };
+                        }
+
+                        if (!isValidIpv4(ip)) {
+                            return {
+                                error: t('validation.invalidIp', { position: position, ip: ip }),
+                                focus: deviceSelect.value === '__manual__' ? manualInput : deviceSelect
+                            };
+                        }
+
+                        var dim = parsePercent(row.querySelector('[data-role="dim"]').value);
+                        if (dim === null) {
+                            return { error: t('validation.dimRange', { position: position }), focus: row.querySelector('[data-role="dim"]') };
+                        }
+
+                        var restore = parsePercent(row.querySelector('[data-role="restore"]').value);
+                        if (restore === null) {
+                            return { error: t('validation.restoreRange', { position: position }), focus: row.querySelector('[data-role="restore"]') };
+                        }
+
+                        var knownDevice = findDevice(ip);
+                        var deviceName = knownDevice
+                            ? (knownDevice.sku || '')
+                            : (deviceSelect.value === '__manual__' ? '' : (row.dataset.deviceName || ''));
+                        var jellyfinDeviceId = clientSelect.value || '';
+                        var jellyfinDevice = findJellyfinDevice(jellyfinDeviceId);
+                        var jellyfinDeviceName = '';
+                        var jellyfinAppName = '';
+
+                        if (jellyfinDeviceId) {
+                            if (jellyfinDevice) {
+                                jellyfinDeviceName = jellyfinDevice.name;
+                                jellyfinAppName = jellyfinDevice.app;
+                            } else {
+                                jellyfinDeviceName = row.dataset.jellyfinDeviceName || '';
+                                jellyfinAppName = row.dataset.jellyfinAppName || '';
+                            }
+                        }
+
+                        mappings.push({
+                            UserId: userId,
+                            JellyfinDeviceId: jellyfinDeviceId,
+                            JellyfinDeviceName: jellyfinDeviceName,
+                            JellyfinAppName: jellyfinAppName,
+                            DeviceIp: ip,
+                            DeviceName: deviceName,
+                            DimBrightness: dim,
+                            RestoreBrightness: restore,
+                            Enabled: row.querySelector('[data-role="enabled"]').checked
+                        });
+                    }
+
+                    return { mappings: mappings };
+                }
+
+                function onSubmit(event) {
+                    event.preventDefault();
+
+                    var collected = collectMappings();
+
+                    if (collected.error) {
+                        Dashboard.alert({ title: 'Govee Lights', message: collected.error });
+
+                        if (collected.focus) {
+                            collected.focus.focus();
+                        }
+
+                        return false;
+                    }
+
+                    var fade = parseIntegerInRange(root.querySelector('#FadeDurationMs').value, 0, 10000);
+                    if (fade === null) {
+                        Dashboard.alert({ title: 'Govee Lights', message: t('validation.fadeRange') });
+                        return false;
+                    }
+
+                    var restoreDelay = parseIntegerInRange(root.querySelector('#RestoreDelayMs').value, 0, 30000);
+                    if (restoreDelay === null) {
+                        Dashboard.alert({ title: 'Govee Lights', message: t('validation.restoreDelayRange') });
+                        return false;
+                    }
+
+                    Dashboard.showLoadingMsg();
+
+                    ApiClient.getPluginConfiguration(PLUGIN_ID).then(function (config) {
+                        config.Enabled = root.querySelector('#Enabled').checked;
+                        config.FadeDurationMs = fade;
+                        config.RestoreDelayMs = restoreDelay;
+                        config.OnlyWhenLightIsOn = root.querySelector('#OnlyWhenLightIsOn').checked;
+                        config.RestorePreviousBrightness = root.querySelector('#RestorePreviousBrightness').checked;
+                        config.Mappings = collected.mappings;
+
+                        return ApiClient.updatePluginConfiguration(PLUGIN_ID, config);
+                    }).then(function (result) {
+                        Dashboard.processPluginConfigurationUpdateResult(result);
+                    }).catch(function (error) {
+                        console.error('Govee Lights: failed to load plugin settings.', error);
+                        Dashboard.alert({
+                            title: 'Govee Lights',
+                            message: t('error.save')
+                        });
+                    }).then(function () {
+                        Dashboard.hideLoadingMsg();
+                    });
+
+                    return false;
+                }
+
+                function loadPage() {
+                    Dashboard.showLoadingMsg();
+                    applyStaticText();
+
+                    var devicesRequest = ApiClient.ajax({
+                        type: 'GET',
+                        url: ApiClient.getUrl('Plugins/GoveeLights/Devices'),
+                        dataType: 'json'
+                    }).catch(function () {
+                        return { devices: [] };
+                    });
+
+                    var jellyfinDevicesRequest = ApiClient.ajax({
+                        type: 'GET',
+                        url: ApiClient.getUrl('Devices'),
+                        dataType: 'json'
+                    }).catch(function () {
+                        return { Items: [] };
+                    });
+
+                    Promise.all([
+                        ApiClient.getPluginConfiguration(PLUGIN_ID),
+                        ApiClient.getUsers(),
+                        devicesRequest,
+                        jellyfinDevicesRequest
+                    ]).then(function (results) {
+                        var config = results[0] || {};
+                        users = results[1] || [];
+                        var knownDevices = results[2] && results[2].devices ? results[2].devices : [];
+                        jellyfinDevices = normalizeJellyfinDevices(results[3]);
+
+                        availableDevices = [];
+                        mergeDevices(knownDevices);
+                        discoveryStatus.textContent = '';
+                        applyConfig(config);
+                    }).catch(function (error) {
+                        console.error('Govee Lights: failed to save plugin settings.', error);
+                        Dashboard.alert({
+                            title: 'Govee Lights',
+                            message: t('error.load')
+                        });
+                    }).then(function () {
+                        Dashboard.hideLoadingMsg();
+                    });
+                }
+
+                root.addEventListener('pageshow', loadPage);
+                applyStaticText();
+                form.addEventListener('submit', onSubmit);
+                discoverButton.addEventListener('click', discoverDevices);
+                addRuleButton.addEventListener('click', function () {
+                    addRule({});
+                });
+            })();
+        </script>
+    </div>
+</body>
+</html>

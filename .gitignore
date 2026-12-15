@@ -1,0 +1,17 @@
+# Build output
+bin/
+obj/
+artifacts/
+
+# Local tooling and reference material
+.dotnet-home/
+.nuget-packages/
+_ref/
+_restoretest/
+.vs/
+.vscode/
+*.user
+
+# Local test server data and logs
+.test-jellyfin/
+*.log
