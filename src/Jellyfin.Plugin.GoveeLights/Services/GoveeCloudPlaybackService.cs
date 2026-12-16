@@ -20,11 +20,13 @@ public sealed class GoveeCloudPlaybackService : BackgroundService
     private static readonly TimeSpan EventDebounce = TimeSpan.FromMilliseconds(40);
     private static readonly TimeSpan ConditionRetryDelay = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan ShutdownRestoreTimeout = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan RuleTestHoldDuration = TimeSpan.FromSeconds(3);
 
     private readonly ISessionManager _sessionManager;
     private readonly GoveeCloudClient _cloudClient;
     private readonly ILogger<GoveeCloudPlaybackService> _logger;
     private readonly SemaphoreSlim _wake = new(0, 1);
+    private readonly SemaphoreSlim _runGate = new(1, 1);
     private readonly Dictionary<string, CloudRuntimeState> _states = new(StringComparer.OrdinalIgnoreCase);
 
     private Plugin? _subscribedPlugin;
@@ -75,6 +77,144 @@ public sealed class GoveeCloudPlaybackService : BackgroundService
         _logger.LogInformation("Govee Lights cloud playback service stopped.");
     }
 
+    /// <summary>
+    /// Applies one cloud rule's current action for a short time, then restores the state that was read before the
+    /// test. The rule's enabled flag and time window are reported in the result but are bypassed so the action can
+    /// be tested at any time. "Act only when the light is on" is still honored. If the device is already controlled
+    /// by an active cloud rule or another test, the test is rejected. A test always restores the previous state,
+    /// even when the rule's cloud restore mode is "Leave as is".
+    /// </summary>
+    /// <param name="mapping">The current (possibly unsaved) rule fields from the configuration page.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The test outcome, including why it was skipped if it could not run.</returns>
+    public async Task<RuleTestOutcome> TestRuleAsync(
+        GoveeMapping mapping,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(mapping);
+
+        var config = Plugin.Instance?.Configuration ?? new PluginConfiguration();
+        var outcome = new RuleTestOutcome
+        {
+            HoldMs = (int)RuleTestHoldDuration.TotalMilliseconds,
+            WithinTimeWindow = RuleSchedule.IsActive(mapping, DateTimeOffset.Now),
+            RuleEnabled = mapping.Enabled,
+            PluginEnabled = config.Enabled
+        };
+
+        if (!string.Equals(mapping.ConnectionType, "cloud", StringComparison.OrdinalIgnoreCase)
+            || !TryCreateMappingAction(mapping, out var mappingAction)
+            || mappingAction is null)
+        {
+            outcome.ErrorCode = "invalid_rule";
+            outcome.Error = "The rule does not contain a valid cloud device, action, and required fields.";
+            return outcome;
+        }
+
+        var apiKey = config.CloudApiKey?.Trim();
+        if (string.IsNullOrWhiteSpace(apiKey))
+        {
+            outcome.ErrorCode = "no_api_key";
+            outcome.Error = "A Govee Developer API key is required for cloud actions.";
+            return outcome;
+        }
+
+        var desired = ResolveDesiredAction([mappingAction]);
+
+        if (desired.Kind == CloudActionKind.Power)
+        {
+            // A manual test must always restore the component, regardless of the rule's "Leave as is" setting.
+            desired = new DesiredCloudAction(
+                desired.Target,
+                desired.Kind,
+                desired.Component,
+                desired.PowerOn,
+                "previous",
+                desired.SceneType,
+                desired.SceneInstance,
+                desired.SceneValue,
+                desired.SceneName,
+                desired.FallbackRestoreBrightness,
+                desired.Signature,
+                desired.ColorTemperatureK);
+        }
+
+        await _runGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var deviceId = desired.Target.DeviceId;
+            if (_states.Values.Any(state =>
+                state.IsApplied
+                && string.Equals(state.Target.DeviceId, deviceId, StringComparison.OrdinalIgnoreCase)))
+            {
+                outcome.ErrorCode = "busy";
+                outcome.Error = "The device is currently controlled by an active cloud rule or another test.";
+                return outcome;
+            }
+
+            var state = new CloudRuntimeState(desired.Target);
+            var passStates = new Dictionary<string, GoveeCloudState>(StringComparer.OrdinalIgnoreCase);
+
+            try
+            {
+                await ApplyInitialAsync(state, desired, config, apiKey, passStates, cancellationToken).ConfigureAwait(false);
+
+                if (!state.IsApplied)
+                {
+                    outcome.ErrorCode = "not_applied";
+                    outcome.Error = "The rule was not applied. The device may be off or unavailable, or the rule is limited to act only when the light is on.";
+                    return outcome;
+                }
+
+                await Task.Delay(RuleTestHoldDuration, cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (GoveeCloudException ex)
+            {
+                _logger.LogWarning(ex, "Failed to test a Govee cloud rule on {DeviceId} ({Sku}).", deviceId, desired.Target.Sku);
+                outcome.ErrorCode = ex.ErrorCode;
+                outcome.Error = ex.Message;
+                return outcome;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Failed to test a Govee cloud rule on {DeviceId} ({Sku}).", deviceId, desired.Target.Sku);
+                outcome.ErrorCode = "apply_failed";
+                outcome.Error = "The rule action could not be applied. Check the connection and the Jellyfin log.";
+                return outcome;
+            }
+            finally
+            {
+                if (state.IsApplied)
+                {
+                    using var restoreTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(8));
+
+                    try
+                    {
+                        await RestoreStateAsync(state, config, restoreTimeout.Token).ConfigureAwait(false);
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogError(ex, "Failed to restore Govee cloud device {DeviceId} after a rule test.", deviceId);
+                        outcome.ErrorCode = "restore_failed";
+                        outcome.Error = "The rule action was tested, but the previous state could not be restored.";
+                    }
+                }
+            }
+
+            outcome.Success = outcome.ErrorCode is null;
+            return outcome;
+        }
+        finally
+        {
+            _runGate.Release();
+            Signal();
+        }
+    }
+
     /// <inheritdoc />
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -82,7 +222,16 @@ public sealed class GoveeCloudPlaybackService : BackgroundService
         {
             try
             {
-                await ReconcileAsync(stoppingToken).ConfigureAwait(false);
+                await _runGate.WaitAsync(stoppingToken).ConfigureAwait(false);
+
+                try
+                {
+                    await ReconcileAsync(stoppingToken).ConfigureAwait(false);
+                }
+                finally
+                {
+                    _runGate.Release();
+                }
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {

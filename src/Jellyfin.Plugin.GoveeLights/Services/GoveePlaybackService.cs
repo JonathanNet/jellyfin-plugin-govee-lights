@@ -19,11 +19,13 @@ public sealed class GoveePlaybackService : BackgroundService
     private static readonly TimeSpan StateQueryTimeout = TimeSpan.FromMilliseconds(750);
     private static readonly TimeSpan FallbackWakeInterval = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan EventDebounce = TimeSpan.FromMilliseconds(40);
+    private static readonly TimeSpan RuleTestHoldDuration = TimeSpan.FromSeconds(3);
 
     private readonly ISessionManager _sessionManager;
     private readonly GoveeLanClient _lanClient;
     private readonly ILogger<GoveePlaybackService> _logger;
     private readonly SemaphoreSlim _wake = new(0, 1);
+    private readonly SemaphoreSlim _runGate = new(1, 1);
     private readonly Dictionary<string, DeviceRuntimeState> _states = new(StringComparer.OrdinalIgnoreCase);
 
     private Plugin? _subscribedPlugin;
@@ -75,6 +77,105 @@ public sealed class GoveePlaybackService : BackgroundService
         _logger.LogInformation("Govee Lights playback service stopped.");
     }
 
+    /// <summary>
+    /// Applies one rule's current action for a short time, then restores the state that was read before the test.
+    /// The rule's enabled flag and time window are reported in the result but are bypassed so the action can be
+    /// tested at any time. "Act only when the light is on" is still honored. If the device is already controlled
+    /// by an active rule or another test, the test is rejected.
+    /// </summary>
+    /// <param name="mapping">The current (possibly unsaved) rule fields from the configuration page.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The test outcome, including why it was skipped if it could not run.</returns>
+    public async Task<RuleTestOutcome> TestRuleAsync(
+        GoveeMapping mapping,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(mapping);
+
+        var config = Plugin.Instance?.Configuration ?? new PluginConfiguration();
+        var outcome = new RuleTestOutcome
+        {
+            HoldMs = (int)RuleTestHoldDuration.TotalMilliseconds,
+            WithinTimeWindow = RuleSchedule.IsActive(mapping, DateTimeOffset.Now),
+            RuleEnabled = mapping.Enabled,
+            PluginEnabled = config.Enabled
+        };
+
+        if (!string.Equals(mapping.ConnectionType, "lan", StringComparison.OrdinalIgnoreCase)
+            || !GoveeIp.TryNormalize(mapping.DeviceIp, out var ip)
+            || !IsValidLanTestAction(mapping))
+        {
+            outcome.ErrorCode = "invalid_rule";
+            outcome.Error = "The rule does not contain a valid LAN device, action, and required fields.";
+            return outcome;
+        }
+
+        await _runGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (_states.TryGetValue(ip, out var existingState) && existingState.IsApplied)
+            {
+                outcome.ErrorCode = "busy";
+                outcome.Error = "The device is currently controlled by an active rule or another test.";
+                return outcome;
+            }
+
+            var state = new DeviceRuntimeState();
+            var desired = ResolveDesiredAction([mapping]);
+
+            try
+            {
+                await ApplyActionAsync(ip, state, desired, config, true, cancellationToken).ConfigureAwait(false);
+
+                if (!state.IsApplied)
+                {
+                    outcome.ErrorCode = "not_applied";
+                    outcome.Error = "The rule was not applied. The device may be off or unavailable, or the rule is limited to act only when the light is on.";
+                    return outcome;
+                }
+
+                await Task.Delay(RuleTestHoldDuration, cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Failed to test a Govee LAN rule on {Ip}.", ip);
+                outcome.ErrorCode = "apply_failed";
+                outcome.Error = "The rule action could not be applied. Check the connection and the Jellyfin log.";
+                return outcome;
+            }
+            finally
+            {
+                if (state.IsApplied)
+                {
+                    using var restoreTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+
+                    try
+                    {
+                        await RestoreDeviceAsync(ip, state, config, 250, restoreTimeout.Token).ConfigureAwait(false);
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogError(ex, "Failed to restore Govee device {Ip} after a rule test.", ip);
+                        outcome.ErrorCode = "restore_failed";
+                        outcome.Error = "The rule action was tested, but the previous state could not be restored.";
+                    }
+                }
+            }
+
+            outcome.Success = outcome.ErrorCode is null;
+            return outcome;
+        }
+        finally
+        {
+            _runGate.Release();
+            Signal();
+        }
+    }
+
     /// <inheritdoc />
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -82,7 +183,16 @@ public sealed class GoveePlaybackService : BackgroundService
         {
             try
             {
-                await ReconcileAsync(stoppingToken).ConfigureAwait(false);
+                await _runGate.WaitAsync(stoppingToken).ConfigureAwait(false);
+
+                try
+                {
+                    await ReconcileAsync(stoppingToken).ConfigureAwait(false);
+                }
+                finally
+                {
+                    _runGate.Release();
+                }
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -660,6 +770,26 @@ public sealed class GoveePlaybackService : BackgroundService
     private static int ClampBrightness(int value)
     {
         return Math.Clamp(value, 1, 100);
+    }
+
+    private static bool IsValidLanTestAction(GoveeMapping mapping)
+    {
+        var action = mapping.Action?.Trim() ?? string.Empty;
+
+        if (string.Equals(action, "dim", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(action, "off", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(action, "colorTemperature", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        if (string.Equals(action, "color", StringComparison.OrdinalIgnoreCase))
+        {
+            return TryNormalizeColorHex(mapping.ColorHex, out _);
+        }
+
+        return string.Equals(action, "scene", StringComparison.OrdinalIgnoreCase)
+            && mapping.SceneCode is > 0 and <= 255;
     }
 
     private static bool TryNormalizeColorHex(string? value, out string normalized)

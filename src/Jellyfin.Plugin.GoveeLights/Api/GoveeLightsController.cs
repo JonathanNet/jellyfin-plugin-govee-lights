@@ -1,5 +1,7 @@
 using System.Net.Sockets;
+using Jellyfin.Plugin.GoveeLights.Configuration;
 using Jellyfin.Plugin.GoveeLights.Govee;
+using Jellyfin.Plugin.GoveeLights.Services;
 using MediaBrowser.Common.Api;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
@@ -18,6 +20,8 @@ public class GoveeLightsController : ControllerBase
 {
     private readonly GoveeLanClient _lanClient;
     private readonly GoveeCloudClient _cloudClient;
+    private readonly GoveePlaybackService _lanPlaybackService;
+    private readonly GoveeCloudPlaybackService _cloudPlaybackService;
     private readonly ILogger<GoveeLightsController> _logger;
 
     /// <summary>
@@ -25,14 +29,20 @@ public class GoveeLightsController : ControllerBase
     /// </summary>
     /// <param name="lanClient">Govee LAN client.</param>
     /// <param name="cloudClient">Govee cloud client.</param>
+    /// <param name="lanPlaybackService">LAN playback service, used to test rules safely.</param>
+    /// <param name="cloudPlaybackService">Cloud playback service, used to test rules safely.</param>
     /// <param name="logger">Logger instance.</param>
     public GoveeLightsController(
         GoveeLanClient lanClient,
         GoveeCloudClient cloudClient,
+        GoveePlaybackService lanPlaybackService,
+        GoveeCloudPlaybackService cloudPlaybackService,
         ILogger<GoveeLightsController> logger)
     {
         _lanClient = lanClient;
         _cloudClient = cloudClient;
+        _lanPlaybackService = lanPlaybackService;
+        _cloudPlaybackService = cloudPlaybackService;
         _logger = logger;
     }
 
@@ -379,6 +389,87 @@ public class GoveeLightsController : ControllerBase
                 Sku = request.Sku,
                 Error = ex.Message,
                 ErrorCode = ex.ErrorCode
+            });
+        }
+    }
+
+    /// <summary>
+    /// Applies one rule's current, possibly unsaved, action for a few seconds and restores the previous state.
+    /// This lets an administrator test a rule without starting playback. A test is rejected while the target
+    /// device is already controlled by an active rule or another test.
+    /// </summary>
+    /// <param name="request">The rule fields to test.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The test outcome.</returns>
+    [HttpPost("TestRule")]
+    public async Task<ActionResult<RuleTestResult>> TestRule(
+        [FromBody] RuleTestRequest? request,
+        CancellationToken cancellationToken)
+    {
+        var testMapping = request?.Mapping;
+        if (testMapping is null)
+        {
+            return BadRequest(new RuleTestResult
+            {
+                Error = "A rule is required.",
+                ErrorCode = "invalid_rule"
+            });
+        }
+
+        var mapping = new GoveeMapping
+        {
+            ConnectionType = testMapping.ConnectionType?.Trim() ?? string.Empty,
+            DeviceIp = testMapping.DeviceIp?.Trim() ?? string.Empty,
+            CloudDeviceId = testMapping.CloudDeviceId?.Trim() ?? string.Empty,
+            CloudSku = testMapping.CloudSku?.Trim() ?? string.Empty,
+            Action = testMapping.Action?.Trim() ?? string.Empty,
+            ColorHex = testMapping.ColorHex?.Trim() ?? string.Empty,
+            ColorTemperatureK = testMapping.ColorTemperatureK,
+            SceneCode = testMapping.SceneCode,
+            CloudRestoreMode = string.IsNullOrWhiteSpace(testMapping.CloudRestoreMode)
+                ? "previous"
+                : testMapping.CloudRestoreMode.Trim(),
+            CloudSceneType = testMapping.CloudSceneType?.Trim() ?? string.Empty,
+            CloudSceneInstance = testMapping.CloudSceneInstance?.Trim() ?? string.Empty,
+            CloudSceneValue = testMapping.CloudSceneValue?.Trim() ?? string.Empty,
+            CloudSceneName = testMapping.CloudSceneName?.Trim() ?? string.Empty,
+            DimBrightness = testMapping.DimBrightness,
+            RestoreBrightness = testMapping.RestoreBrightness,
+            TimeWindowEnabled = testMapping.TimeWindowEnabled,
+            ActiveFrom = testMapping.ActiveFrom?.Trim() ?? string.Empty,
+            ActiveTo = testMapping.ActiveTo?.Trim() ?? string.Empty,
+            Enabled = testMapping.Enabled
+        };
+
+        try
+        {
+            var outcome = string.Equals(mapping.ConnectionType, "cloud", StringComparison.OrdinalIgnoreCase)
+                ? await _cloudPlaybackService.TestRuleAsync(mapping, cancellationToken).ConfigureAwait(false)
+                : await _lanPlaybackService.TestRuleAsync(mapping, cancellationToken).ConfigureAwait(false);
+
+            return Ok(new RuleTestResult
+            {
+                Success = outcome.Success,
+                Error = outcome.Error,
+                ErrorCode = outcome.ErrorCode,
+                HoldMs = outcome.HoldMs,
+                WithinTimeWindow = outcome.WithinTimeWindow,
+                RuleEnabled = outcome.RuleEnabled,
+                PluginEnabled = outcome.PluginEnabled
+            });
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return StatusCode(499);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to test a Govee rule.");
+
+            return Ok(new RuleTestResult
+            {
+                Error = "The rule test failed. Check the Jellyfin log.",
+                ErrorCode = "apply_failed"
             });
         }
     }

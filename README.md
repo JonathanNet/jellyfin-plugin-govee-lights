@@ -4,7 +4,7 @@
 
 ![Govee Lights](docs/govee-lights-banner.png)
 
-A Jellyfin plugin that controls Govee lights while a selected user – and optionally a selected Jellyfin device – is playing. Each rule can use the local **Govee LAN API (UDP)**, or optional **Govee Cloud** actions, and can be limited to a time-of-day window. LAN is the default and needs no cloud account or API key: rules can dim, set a color or color temperature, activate a locally supported scene, or turn the device off, and the previous state is restored when the user pauses or stops. An optional Govee Developer API key adds cloud actions for compatible devices: separate main-light and background-ring (top/bottom) power, fan power, Govee Home scenes, and color temperature.
+A Jellyfin plugin that controls Govee lights while a selected user – and optionally a selected Jellyfin device – is playing. Each rule can use the local **Govee LAN API (UDP)**, or optional **Govee Cloud** actions, and can be limited to a time-of-day window. LAN is the default and needs no cloud account or API key: rules can dim, set a color or color temperature, activate a locally supported scene, or turn the device off, and the previous state is restored when the user pauses or stops. An optional Govee Developer API key adds cloud actions for compatible devices: separate main-light and background-ring (top/bottom) power, fan power, Govee Home scenes, and color temperature. Every rule can also be tested from the configuration page without starting playback.
 
 All LAN traffic goes directly to the devices on your local network. Cloud actions use only Govee's official Developer API, and the API key is sent only to that API. The key is stored in Jellyfin's plugin configuration. See [Govee Cloud (optional)](#govee-cloud-optional) and [Limitations](#limitations).
 
@@ -30,6 +30,7 @@ The configuration page follows Jellyfin's interface language and is available in
 - Per-rule cloud restore behavior: **Previous state (fallback: opposite)**, **On**, **Off**, or **Leave as is** for cloud power actions. Cloud scenes restore Govee-reported power, brightness, and color when possible. Cloud color temperature changes only the color temperature and restores the reported color and power state.
 - Refresh cloud devices, test a cloud device's reported state, and see clear error messages. The plugin backs off and retries when Govee reports rate limits.
 - **Test device** shows whether a LAN device responds and whether it is on, or the cloud-reported state for a cloud device.
+- **Test rule** applies one rule's current, possibly unsaved, action for about 3 seconds and restores the previous state. It reports when the rule is inactive or outside its time window; cloud power tests restore even when the rule is set to **Leave as is**.
 - English and Danish configuration page, following Jellyfin's interface language.
 - Restores changed lights when the plugin is disabled or Jellyfin is shut down gracefully.
 - Only administrators can call the plugin's API endpoints.
@@ -68,7 +69,7 @@ Only needed if you want cloud actions. LAN rules keep working without them.
    ```
 
 3. Save and open the **Catalog** tab. **Govee Lights** appears under **General** with its own image.
-4. Install version `1.3.0.0` and restart Jellyfin when prompted.
+4. Install version `1.4.0.0` and restart Jellyfin when prompted.
 
 The repository files are served from the public GitHub repository [JonathanNet/jellyfin-plugin-govee-lights](https://github.com/JonathanNet/jellyfin-plugin-govee-lights). Jellyfin must be able to reach `raw.githubusercontent.com`.
 
@@ -79,7 +80,7 @@ The repository files are served from the public GitHub repository [JonathanNet/j
    - Windows (installer): `C:\ProgramData\Jellyfin\Server\plugins\`
    - Linux (package): `/var/lib/jellyfin/plugins/`
    - Docker: `/config/plugins/`
-3. Create the folder `plugins/Govee Lights` if it does not exist, then extract the **contents** of `Jellyfin.Plugin.GoveeLights_1.3.0.0.zip` into that folder so the path becomes:
+3. Create the folder `plugins/Govee Lights` if it does not exist, then extract the **contents** of `Jellyfin.Plugin.GoveeLights_1.4.0.0.zip` into that folder so the path becomes:
 
    ```text
    plugins/Govee Lights/Jellyfin.Plugin.GoveeLights.dll
@@ -126,7 +127,7 @@ The built DLL is then located at `src/Jellyfin.Plugin.GoveeLights/bin/Release/ne
    - For LAN Dim, Color and Color temperature, **Dim to (%)** is the brightness while playing (default 20%). **Restore to (%)** is the fallback brightness (default 100%).
    - Optionally enable **Only during a time window** and enter **Active from** and **Active to**. Times use the server's local 24-hour clock. The start is included, the end is excluded, a start later than the end spans midnight, and equal times mean all day.
    - Keep **Rule active** enabled.
-7. Click **Test device** to check the connection. It does not change the light or fan. For a LAN device it shows whether the device responds; for a cloud device it shows Govee's reported online state, whole-device power, and brightness. Cloud test results can reflect a delayed state.
+7. Click **Test device** to check the connection. It does not change the light or fan. For a LAN device it shows whether the device responds; for a cloud device it shows Govee's reported online state, whole-device power, and brightness. Cloud test results can reflect a delayed state. Each rule also has a **Test rule** button that applies the rule's current settings for about 3 seconds and restores the previous state; see [Testing a rule](#testing-a-rule).
 8. Click **Save**.
 
 If a LAN device is not found during scanning, select **Enter IP manually…** in a rule and enter the device's IPv4 address. A cloud device that is not listed is either not returned for that account's key or does not advertise a supported action.
@@ -173,6 +174,15 @@ Each rule connects one Jellyfin user (and optionally one Jellyfin client) to one
 Each rule can optionally be limited to a time-of-day window. The window is evaluated against the Jellyfin server's local time. The start time is inclusive and the end time is exclusive; a start later than the end spans midnight (for example 22:00–06:00), and equal start and end times mean all day. Outside the window the rule is inactive, so any state it applied is restored; it becomes active automatically when the window opens if playback is still in progress. The plugin rechecks rules about every two seconds, so a boundary can take a few seconds to take effect.
 
 The rule only reacts when both the user and – if selected – the Jellyfin device match an active, unpaused playback session. If the same user plays on another client, the light is not changed by that rule.
+
+#### Testing a rule
+
+Each rule has a **Test rule** button. It applies the rule's action for about 3 seconds, then restores the previous state. It uses the fields currently shown in the editor, including unsaved changes, and does not save the rule or start, pause, or stop playback.
+
+- Tests work even if **Rule active** is off, the plugin is disabled, or the rule is outside its time window; the result notes which of these applies. **Act only when the light is on** is still honored, so a test can be skipped when the device reports off or unavailable.
+- A test is refused while the target device is already controlled by an active rule or another test. The test runs in the LAN or cloud service that owns the device and holds that service's rule loop while it runs, so other rules on that service may be delayed briefly.
+- The previous state is always restored. For cloud power actions this applies even if the rule's restore setting is **Leave as is**. Cloud tests use the saved API key, so save a changed key first. LAN tests use the saved global fade and **Act only when the light is on** options.
+- The test does not simulate Jellyfin playback or check the rule's user and client match. Use **Test device** when you only want to check the connection.
 
 #### LAN rules
 
@@ -221,6 +231,8 @@ Cloud state readback can be delayed, as described under [Govee Cloud (optional)]
 The plugin listens for Jellyfin playback events and reads the active sessions. A session counts as playing when it has a current media item and is not paused. Each session is matched against the rules' Jellyfin user and optional Jellyfin device id.
 
 Rules are re-evaluated on playback events and at least every two seconds, which also applies time-window boundaries.
+
+A **Test rule** runs inside the same LAN or cloud service, using a temporary runtime state for one device. It is serialized with the normal rule loop: while the test is applied and restored, that service does not evaluate other rules. Tests are rejected while the target device already has an applied rule state.
 
 The lighting is controlled with Govee's LAN protocol:
 
@@ -312,6 +324,7 @@ When Jellyfin is shut down gracefully, the plugin restores changed lights for bo
 - **Cloud scene restoration is approximate.** A **Govee Home scene** rule restores Govee's reported whole-device power, brightness, and color temperature (or RGB), not the active scene itself, which Govee does not expose.
 - **Color temperature is global and model-dependent.** LAN and cloud color-temperature actions set Govee's global white color temperature, not a per-zone temperature. The editor accepts 1000–10000 K; the device or Govee may clamp or reject values outside the model's supported range. Cloud color temperature is offered only when Govee advertises `colorTemperatureK`, changes only color temperature, and restores the reported color and power state rather than brightness.
 - **Time windows follow the Jellyfin server's clock.** Windows use the server's local time; changing the server's time zone or clock changes when rules run. Rules are rechecked about every two seconds, so activation or restoration at a boundary can take a few seconds.
+- **Rule tests are brief manual actions, not playback simulations.** They check the rule's current fields and apply/restore its action, but they do not check the Jellyfin user/client match or the time window (the result only reports those conditions). A test holds the LAN or cloud service's rule loop for the test duration, so other rules on that service may be delayed briefly, and it is refused if the device already has an active applied rule or test.
 - **Cloud and LAN rules are independent.** If both target the same physical light they are not coordinated and may override each other. Cloud scene, cloud color temperature and cloud component power targets are also independent.
 - **API key handling.** Cloud mode requires a Govee Developer API key, stored in plaintext in Jellyfin's plugin configuration XML. It is sent only to Govee's official API and is not logged by the plugin, but anyone with access to the server's configuration can read it.
 - **Local scenes are experimental.** Only known local scene sets for some models (H1310, H612A, H6004) are offered over LAN. Full Govee Home scenes are available only in optional cloud mode, and only for compatible cloud devices. The active scene cannot be read over LAN, so LAN restoration is approximate. Not every firmware honors local scene commands.
@@ -331,7 +344,7 @@ The project contains:
 
 ```text
 src/Jellyfin.Plugin.GoveeLights/
-├── Api/                          # Admin API for scan, test, cloud devices and scenes
+├── Api/                          # Admin API for scan, device and rule tests, cloud devices and scenes
 ├── Configuration/                # Configuration model and dashboard page
 ├── Govee/                        # Govee LAN and Cloud clients, protocol models
 ├── Services/                     # Playback watchers and LAN/cloud restoration logic
@@ -383,7 +396,7 @@ This project is licensed under the **GNU General Public License v3.0 only** (`GP
 
 **Dansk** | [English](#govee-lights-for-jellyfin-server-12)
 
-Et Jellyfin-plugin, der styrer Govee-lys, mens en valgt bruger – og eventuelt en bestemt Jellyfin-enhed – afspiller. Hver regel kan bruge den lokale **Govee LAN API (UDP)** eller valgfrie **Govee Cloud**-handlinger og kan begrænses til et tidsrum på dagen. LAN er standard og kræver ingen cloud-konto eller API-nøgle: regler kan dæmpe, sætte farve eller farvetemperatur, bruge en lokalt understøttet scene eller slukke enheden, og den tidligere tilstand gendannes, når brugeren sætter på pause eller stopper. En valgfri Govee Developer API-nøgle tilføjer cloud-handlinger til kompatible enheder: separat strøm til hovedlys og baggrundsring (top/bund), blæserstrøm, Govee Home-scener og farvetemperatur.
+Et Jellyfin-plugin, der styrer Govee-lys, mens en valgt bruger – og eventuelt en bestemt Jellyfin-enhed – afspiller. Hver regel kan bruge den lokale **Govee LAN API (UDP)** eller valgfrie **Govee Cloud**-handlinger og kan begrænses til et tidsrum på dagen. LAN er standard og kræver ingen cloud-konto eller API-nøgle: regler kan dæmpe, sætte farve eller farvetemperatur, bruge en lokalt understøttet scene eller slukke enheden, og den tidligere tilstand gendannes, når brugeren sætter på pause eller stopper. En valgfri Govee Developer API-nøgle tilføjer cloud-handlinger til kompatible enheder: separat strøm til hovedlys og baggrundsring (top/bund), blæserstrøm, Govee Home-scener og farvetemperatur. Hver regel kan også testes fra konfigurationssiden uden at starte afspilning.
 
 Al LAN-trafik går direkte til enhederne på dit lokale netværk. Cloud-handlinger bruger kun Govees officielle Developer API, og API-nøglen sendes kun til den API. Nøglen gemmes i Jellyfins plugin-konfiguration. Se [Govee Cloud (valgfrit)](#govee-cloud-valgfrit) og [Begrænsninger](#begrænsninger).
 
@@ -409,6 +422,7 @@ Konfigurationssiden findes på **dansk** og **engelsk** og følger Jellyfins spr
 - Cloud-gendannelse pr. regel: **Tidligere tilstand (fallback: modsat)**, **Tændt**, **Slukket** eller **Lad være** for cloud-strømhandlinger. Cloud-scener gendanner Govees rapporterede strøm, lysstyrke og farve, når det er muligt. Cloud-farvetemperatur ændrer kun farvetemperaturen og gendanner den rapporterede farve og strømtilstand.
 - Opdatér cloud-enheder, test en cloud-enheds rapporterede tilstand, og se tydelige fejlmeddelelser. Plugin'et venter og prøver igen, når Govee rapporterer rate limits.
 - **Test enhed** viser, om en LAN-enhed svarer og er tændt, eller den cloud-rapporterede tilstand for en cloud-enhed.
+- **Test regel** anvender én regels aktuelle, muligvis usavede, handling i ca. 3 sekunder og gendanner derefter den tidligere tilstand. Den viser, hvis reglen er inaktiv eller uden for sit tidsrum; cloud-strømteste gendanner, selv når reglen er sat til **Lad være**.
 - Konfigurationsside på dansk og engelsk, som følger Jellyfins sprogvalg.
 - Gendanner ændrede lys, når plugin'et deaktiveres, eller Jellyfin lukkes kontrolleret.
 - Kun administratorer kan kalde plugin'ets API-endpoints.
@@ -447,7 +461,7 @@ Kun nødvendigt, hvis du vil bruge cloud-handlinger. LAN-regler virker fortsat u
    ```
 
 3. Gem, og åbn fanen **Catalog**. **Govee Lights** vises under **General** med sit eget billede.
-4. Installer version `1.3.0.0`, og genstart Jellyfin, når du bliver bedt om det.
+4. Installer version `1.4.0.0`, og genstart Jellyfin, når du bliver bedt om det.
 
 Repository-filerne ligger i det offentlige GitHub-repository [JonathanNet/jellyfin-plugin-govee-lights](https://github.com/JonathanNet/jellyfin-plugin-govee-lights). Jellyfin skal kunne nå `raw.githubusercontent.com`.
 
@@ -458,7 +472,7 @@ Repository-filerne ligger i det offentlige GitHub-repository [JonathanNet/jellyf
    - Windows (installer): `C:\ProgramData\Jellyfin\Server\plugins\`
    - Linux (pakke): `/var/lib/jellyfin/plugins/`
    - Docker: `/config/plugins/`
-3. Opret mappen `plugins/Govee Lights`, hvis den ikke findes, og udpak **indholdet** af `Jellyfin.Plugin.GoveeLights_1.3.0.0.zip` i mappen, så stien bliver:
+3. Opret mappen `plugins/Govee Lights`, hvis den ikke findes, og udpak **indholdet** af `Jellyfin.Plugin.GoveeLights_1.4.0.0.zip` i mappen, så stien bliver:
 
    ```text
    plugins/Govee Lights/Jellyfin.Plugin.GoveeLights.dll
@@ -505,7 +519,7 @@ Den byggede DLL ligger herefter i `src/Jellyfin.Plugin.GoveeLights/bin/Release/n
    - Til LAN Dæmp, Sæt farve og Sæt farvetemperatur er **Dæmp til (%)** lysstyrken under afspilning (standard 20 %). **Gendan til (%)** er fallback-lysstyrken (standard 100 %).
    - Slå eventuelt **Kun i et tidsrum** til, og indtast **Aktiv fra** og **Aktiv til**. Tiderne bruger serverens lokale 24-timers ur. Starttiden er inkluderet, sluttiden er ekskluderet, en starttid efter sluttiden spænder over midnat, og ens tider betyder hele dagen.
    - Lad **Regel aktiv** være slået til.
-7. Tryk på **Test enhed** for at kontrollere forbindelsen. Den ændrer ikke lyset eller blæseren. For en LAN-enhed viser den, om enheden svarer; for en cloud-enhed viser den Govees rapporterede online-tilstand, enhedens samlede strøm og lysstyrke. Cloud-testresultater kan afspejle en forsinket tilstand.
+7. Tryk på **Test enhed** for at kontrollere forbindelsen. Den ændrer ikke lyset eller blæseren. For en LAN-enhed viser den, om enheden svarer; for en cloud-enhed viser den Govees rapporterede online-tilstand, enhedens samlede strøm og lysstyrke. Cloud-testresultater kan afspejle en forsinket tilstand. Hver regel har også en **Test regel**-knap, som anvender reglens aktuelle opsætning i ca. 3 sekunder og gendanner den tidligere tilstand; se [Test af en regel](#test-af-en-regel).
 8. Tryk på **Gem**.
 
 Hvis en LAN-enhed ikke findes ved scanning, så vælg **Indtast IP manuelt…** i en regel og skriv enhedens IPv4-adresse. En cloud-enhed, der ikke står på listen, er enten ikke returneret for den pågældende kontos nøgle eller tilbyder ikke en understøttet handling.
@@ -552,6 +566,15 @@ Hver regel binder én Jellyfin-bruger (og eventuelt én Jellyfin-klient) til én
 Hver regel kan valgfrit begrænses til et tidsrum på dagen. Tidsrummet vurderes efter Jellyfin-serverens lokale tid. Starttiden er inkluderet, og sluttiden er ekskluderet; en starttid efter sluttiden spænder over midnat (f.eks. 22.00–06.00), og ens start- og sluttid betyder hele dagen. Uden for tidsrummet er reglen inaktiv, så den tilstand, den har anvendt, gendannes; den bliver automatisk aktiv igen, når tidsrummet åbner, hvis afspilningen stadig kører. Plugin'et kontrollerer reglerne cirka hvert andet sekund, så en grænse kan tage nogle sekunder at slå igennem.
 
 Reglen reagerer kun, når både brugeren og – hvis valgt – Jellyfin-enheden matcher en aktiv afspilning, der ikke er sat på pause. Afspiller den samme bruger på en anden klient, ændres lyset ikke af den regel.
+
+#### Test af en regel
+
+Hver regel har en **Test regel**-knap. Den anvender reglens handling i ca. 3 sekunder og gendanner derefter den tidligere tilstand. Den bruger de felter, der aktuelt står i editoren, også usavede ændringer, og gemmer ikke reglen eller starter, pauser eller stopper afspilning.
+
+- Testen virker, selv om **Regel aktiv** er slået fra, plugin'et er deaktiveret, eller reglen er uden for sit tidsrum; resultatet oplyser, hvilke af disse forhold der gælder. **Handl kun, når lyset er tændt** respekteres stadig, så en test kan blive sprunget over, hvis enheden rapporterer slukket eller utilgængelig.
+- En test afvises, mens den valgte enhed allerede styres af en aktiv regel eller en anden test. Testen kører i den LAN- eller cloud-service, der ejer enheden, og holder den services regnelløkke, mens den kører, så andre regler i samme service kan blive forsinket kortvarigt.
+- Den tidligere tilstand gendannes altid. For cloud-strømhandlinger gælder det, selv om reglens gendannelsesindstilling er **Lad være**. Cloud-test bruger den gemte API-nøgle, så gem en ændret nøgle først. LAN-test bruger de gemte globale indstillinger for overgangstid og **Handl kun, når lyset er tændt**.
+- Testen simulerer ikke Jellyfin-afspilning og kontrollerer ikke reglens bruger- og klientmatch. Brug **Test enhed**, når du kun vil kontrollere forbindelsen.
 
 #### LAN-regler
 
@@ -600,6 +623,8 @@ Govees statusaflæsning kan være forsinket, som beskrevet under [Govee Cloud (v
 Plugin'et lytter på Jellyfins playback-events og læser de aktive sessioner. En session tæller som afspillende, når den har et aktuelt medie, og den ikke er sat på pause. Hver session sammenholdes med reglernes Jellyfin-bruger og eventuelle Jellyfin-enhed-id.
 
 Reglerne vurderes ved afspilningshændelser og mindst hvert andet sekund, hvilket også anvender tidsrumsgrænser.
+
+En **Test regel** kører i den samme LAN- eller cloud-service med en midlertidig køretidstilstand for én enhed. Den afvikles i samme rækkefølge som den normale regnelløkke: mens testen anvendes og gendannes, vurderer servicen ikke andre regler. Teste afvises, mens målenheden allerede har en anvendt regeltilstand.
 
 Belysningen styres med Govees LAN-protokol:
 
@@ -691,6 +716,7 @@ Ved en kontrolleret lukning af Jellyfin gendanner plugin'et ændrede lys for bå
 - **Cloud-scenegendannelse er tilnærmet.** En **Govee Home-scene**-regel gendanner Govees rapporterede strøm, lysstyrke og farvetemperatur (eller RGB) for hele enheden, ikke selve den aktive scene, som Govee ikke rapporterer.
 - **Farvetemperatur er global og modelafhængig.** LAN- og cloud-farvetemperaturhandlinger sætter Govees globale hvide farvetemperatur, ikke en temperatur pr. zone. Editoren accepterer 1000–10000 K; enheden eller Govee kan begrænse eller afvise værdier uden for modellens understøttede område. Cloud-farvetemperatur tilbydes kun, når Govee rapporterer `colorTemperatureK`, ændrer kun farvetemperaturen og gendanner den rapporterede farve og strømtilstand, ikke lysstyrken.
 - **Tidsrum følger Jellyfin-serverens ur.** Tidsrum bruger serverens lokale tid; ændres serverens tidszone eller ur, ændres reglernes køretid. Reglerne kontrolleres cirka hvert andet sekund, så aktivering eller gendannelse ved en grænse kan tage nogle sekunder.
+- **Regeltest er korte manuelle handlinger, ikke afspilningssimuleringer.** De kontrollerer reglens aktuelle felter og anvender/gendanner dens handling, men de kontrollerer ikke Jellyfin-bruger-/klientmatch eller tidsrummet (resultatet oplyser kun disse forhold). En test holder LAN- eller cloud-servicens regnelløkke i testens varighed, så andre regler i samme service kan blive forsinket kortvarigt, og den afvises, hvis enheden allerede har en anvendt aktiv regel eller test.
 - **Cloud- og LAN-regler er uafhængige.** Hvis begge rammer samme fysiske lys, koordineres de ikke og kan overskrive hinanden. Cloud-scene, cloud-farvetemperatur og cloud-komponentstrøm er også uafhængige mål.
 - **API-nøglehåndtering.** Cloud-tilstand kræver en Govee Developer API-nøgle, som gemmes i ren tekst i Jellyfins plugin-konfigurations-XML. Den sendes kun til Govees officielle API og logges ikke af plugin'et, men alle med adgang til serverens konfiguration kan læse den.
 - **Lokale scener er eksperimentelle.** Kun kendte lokale scenesæt til nogle modeller (H1310, H612A, H6004) tilbydes via LAN. Hele Govee Home-scener er kun tilgængelige i den valgfrie cloud-tilstand og kun for kompatible cloud-enheder. Den aktive scene kan ikke aflæses via LAN, så LAN-gendannelse er tilnærmet. Ikke al firmware respekterer lokale scenekommandoer.
@@ -710,7 +736,7 @@ Projektet indeholder:
 
 ```text
 src/Jellyfin.Plugin.GoveeLights/
-├── Api/                          # Admin-API til scan, test, cloud-enheder og scener
+├── Api/                          # Admin-API til scan, enheds- og regeltest, cloud-enheder og scener
 ├── Configuration/                # Konfigurationsmodel og dashboard-side
 ├── Govee/                        # Govee LAN- og Cloud-klienter, protokolmodeller
 ├── Services/                     # Playback-watchere og LAN-/cloud-gendannelseslogik

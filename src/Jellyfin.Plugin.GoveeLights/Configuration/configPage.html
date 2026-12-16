@@ -48,6 +48,22 @@
                 font-weight: 600;
             }
 
+            .goveeRuleHeaderActions {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                justify-content: flex-end;
+                gap: 0.5em;
+            }
+
+            .goveeRuleTestStatus {
+                margin: 0 0 0.75em;
+            }
+
+            .goveeRuleTestStatus.is-error {
+                color: var(--error-color, #e53935);
+            }
+
             .goveeRuleGrid {
                 display: grid;
                 grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -408,6 +424,8 @@
                         'rule.userPlaceholder': 'Choose Jellyfin user…',
                         'rule.deviceLabel': 'Govee device',
                         'rule.test': 'Test device',
+                        'rule.testRule': 'Test rule',
+                        'rule.testRuleTitle': 'Applies the rule\'s action for about 3 seconds, then restores the previous state. Works even if the rule is inactive or outside its time window.',
                         'rule.clientLabel': 'Jellyfin device (optional)',
                         'rule.clientDescription': 'Choose e.g. "Bedroom › Wholphin …" to react only when that Jellyfin client is playing. Choose "All Jellyfin devices" to react to all devices for the user.',
                         'rule.manualLabel': 'Device IP address',
@@ -489,6 +507,13 @@
                         'test.off': 'off',
                         'test.noResponse': 'No response from the device.',
                         'test.failed': 'Could not test the device. Please try again.',
+                        'ruleTest.running': 'Testing rule…',
+                        'ruleTest.success': 'Rule tested: the action was applied for {seconds} seconds and the previous state was restored.',
+                        'ruleTest.note.pluginDisabled': 'Note: the plugin is disabled right now.',
+                        'ruleTest.note.ruleDisabled': 'Note: the rule is not marked as active.',
+                        'ruleTest.note.timeWindow': 'Note: the rule is outside its time window right now.',
+                        'ruleTest.saveApiKey': 'Save the API key first, then test the rule again.',
+                        'ruleTest.failed': 'Could not test the rule. Please try again.',
                         'discover.scanning': 'Scanning…',
                         'discover.searching': 'Searching for Govee devices on the network… (up to 5 seconds)',
                         'discover.none': 'No Govee devices responded. Check that LAN Control is enabled in Govee Home and that the device is on the same network. You can also enter the IP manually in a rule.',
@@ -522,7 +547,12 @@
                         'api.rate_limited': 'Govee Cloud rate limit reached. Try again in a moment.',
                         'api.cloud_unreachable': 'Could not reach Govee Cloud. Check the internet connection of the Jellyfin server.',
                         'api.cloud_error': 'Govee Cloud returned an error. Check the Jellyfin log for details.',
-                        'api.invalid_device': 'The cloud device selection is missing or invalid.'
+                        'api.invalid_device': 'The cloud device selection is missing or invalid.',
+                        'api.invalid_rule': 'The rule is not valid. Check the device, action, and fields.',
+                        'api.busy': 'The device is currently controlled by an active rule or another test. Stop playback and try again.',
+                        'api.not_applied': 'The rule was not applied. The device may be off or unavailable, or "Act only when the light is on" stopped it.',
+                        'api.apply_failed': 'The rule action could not be applied. Check the connection and the Jellyfin log.',
+                        'api.restore_failed': 'The rule was tested, but the previous state could not be restored. Check the device and the Jellyfin log.'
                     },
                     da: {
                         'intro': 'Styrer Govee-lys, mens en valgt Jellyfin-bruger afspiller. Regler kan dæmpe, sætte en farve eller farvetemperatur, aktivere en lokal scene eller slukke enheden via LAN. En valgfri Govee Developer API-nøgle tilføjer cloud-funktioner: separate kontakter til hoved- og baggrundslys på H1310-lignende loftlys, blæserstrøm, farvetemperatur og Govee Home-scener. Den tidligere tilstand gendannes automatisk, når brugeren pauser eller stopper. Hver regel kan begrænses til et tidsrum på dagen.',
@@ -559,6 +589,8 @@
                         'rule.userPlaceholder': 'Vælg Jellyfin-bruger…',
                         'rule.deviceLabel': 'Govee-enhed',
                         'rule.test': 'Test enhed',
+                        'rule.testRule': 'Test regel',
+                        'rule.testRuleTitle': 'Anvender reglens handling i ca. 3 sekunder og gendanner derefter den tidligere tilstand. Virker, selv om reglen er inaktiv eller uden for sit tidsrum.',
                         'rule.clientLabel': 'Jellyfin-enhed (valgfri)',
                         'rule.clientDescription': 'Vælg f.eks. "Soveværelse › Wholphin …" for kun at reagere, når netop den Jellyfin-klient afspiller. Vælg "Alle Jellyfin-enheder" for at reagere på alle enheder for brugeren.',
                         'rule.manualLabel': 'Enhedens IP-adresse',
@@ -640,6 +672,13 @@
                         'test.off': 'slukket',
                         'test.noResponse': 'Ingen svar fra enheden.',
                         'test.failed': 'Kunne ikke teste enheden. Prøv igen.',
+                        'ruleTest.running': 'Tester regel…',
+                        'ruleTest.success': 'Reglen er testet: handlingen blev anvendt i {seconds} sekunder, og den tidligere tilstand blev gendannet.',
+                        'ruleTest.note.pluginDisabled': 'Bemærk: Pluginnet er slået fra lige nu.',
+                        'ruleTest.note.ruleDisabled': 'Bemærk: Reglen er ikke markeret som aktiv.',
+                        'ruleTest.note.timeWindow': 'Bemærk: Reglen er uden for sit tidsrum lige nu.',
+                        'ruleTest.saveApiKey': 'Gem API-nøglen først, og prøv derefter regeltesten igen.',
+                        'ruleTest.failed': 'Kunne ikke teste reglen. Prøv igen.',
                         'discover.scanning': 'Scanner…',
                         'discover.searching': 'Søger efter Govee-enheder på netværket… (op til 5 sekunder)',
                         'discover.none': 'Ingen Govee-enheder svarede. Kontroller, at LAN-kontrol er slået til i Govee Home, og at enheden er på samme netværk. Du kan også indtaste IP manuelt i en regel.',
@@ -673,7 +712,12 @@
                         'api.rate_limited': 'Govee Clouds ratebegrænsning er nået. Prøv igen om et øjeblik.',
                         'api.cloud_unreachable': 'Kunne ikke nå Govee Cloud. Kontroller Jellyfin-serverens internetforbindelse.',
                         'api.cloud_error': 'Govee Cloud returnerede en fejl. Se Jellyfin-loggen for detaljer.',
-                        'api.invalid_device': 'Cloud-enhedsvalget mangler eller er ugyldigt.'
+                        'api.invalid_device': 'Cloud-enhedsvalget mangler eller er ugyldigt.',
+                        'api.invalid_rule': 'Reglen er ikke gyldig. Kontroller enhed, handling og felter.',
+                        'api.busy': 'Enheden styres i øjeblikket af en aktiv regel eller en anden test. Stop afspilningen, og prøv igen.',
+                        'api.not_applied': 'Reglen blev ikke anvendt. Enheden er muligvis slukket eller utilgængelig, eller "Handl kun, når lyset er tændt" stoppede den.',
+                        'api.apply_failed': 'Reglens handling kunne ikke anvendes. Kontroller forbindelsen, og se Jellyfin-loggen.',
+                        'api.restore_failed': 'Reglen blev testet, men den tidligere tilstand kunne ikke gendannes. Kontroller enheden, og se Jellyfin-loggen.'
                     }
                 };
 
@@ -776,6 +820,7 @@
                 var ruleCounter = 0;
                 var loadedCloudApiKey = '';
                 var cloudDevicesRefreshId = 0;
+                var ruleTestBusy = false;
                 var cloudScenesByDevice = {};
                 var cloudSceneRequests = {};
                 var CLOUD_DEVICE_PREFIX = 'cloud:';
@@ -1946,6 +1991,115 @@
                     });
                 }
 
+                function setRuleTestStatus(row, text, isError) {
+                    var status = row.querySelector('[data-role="ruleTestStatus"]');
+
+                    if (!status) {
+                        return;
+                    }
+
+                    status.textContent = text || '';
+                    status.classList.toggle('is-error', !!isError);
+                    status.style.display = text ? '' : 'none';
+                }
+
+                function setRuleTestBusy(busy) {
+                    ruleTestBusy = busy;
+                    Array.prototype.forEach.call(
+                        mappingList.querySelectorAll('[data-role="testRule"]'),
+                        function (button) {
+                            button.disabled = busy;
+                        });
+                }
+
+                function toRuleTestMapping(mapping) {
+                    return {
+                        connectionType: mapping.ConnectionType,
+                        deviceIp: mapping.DeviceIp,
+                        cloudDeviceId: mapping.CloudDeviceId,
+                        cloudSku: mapping.CloudSku,
+                        action: mapping.Action,
+                        colorHex: mapping.ColorHex,
+                        colorTemperatureK: mapping.ColorTemperatureK,
+                        sceneCode: mapping.SceneCode,
+                        cloudRestoreMode: mapping.CloudRestoreMode,
+                        cloudSceneType: mapping.CloudSceneType,
+                        cloudSceneInstance: mapping.CloudSceneInstance,
+                        cloudSceneValue: mapping.CloudSceneValue,
+                        cloudSceneName: mapping.CloudSceneName,
+                        dimBrightness: mapping.DimBrightness,
+                        restoreBrightness: mapping.RestoreBrightness,
+                        timeWindowEnabled: mapping.TimeWindowEnabled,
+                        activeFrom: mapping.ActiveFrom,
+                        activeTo: mapping.ActiveTo,
+                        enabled: mapping.Enabled
+                    };
+                }
+
+                function testRule(row) {
+                    if (ruleTestBusy) {
+                        return;
+                    }
+
+                    var collected = collectMappings(row);
+
+                    if (collected.error) {
+                        setRuleTestStatus(row, collected.error, true);
+
+                        if (collected.focus) {
+                            collected.focus.scrollIntoView({ block: 'center' });
+                            collected.focus.focus();
+                        }
+
+                        return;
+                    }
+
+                    var mapping = collected.mappings[0];
+
+                    if (mapping.ConnectionType === 'cloud'
+                        && cloudApiKeyInput
+                        && cloudApiKeyInput.value.trim() !== loadedCloudApiKey) {
+                        setRuleTestStatus(row, t('ruleTest.saveApiKey'), true);
+                        return;
+                    }
+
+                    setRuleTestBusy(true);
+                    setRuleTestStatus(row, t('ruleTest.running'), false);
+
+                    ApiClient.ajax({
+                        type: 'POST',
+                        url: ApiClient.getUrl('Plugins/GoveeLights/TestRule'),
+                        data: JSON.stringify({ mapping: toRuleTestMapping(mapping) }),
+                        contentType: 'application/json',
+                        dataType: 'json'
+                    }).then(function (result) {
+                        if (result && result.success) {
+                            var seconds = Math.max(1, Math.round((result.holdMs || 3000) / 1000));
+                            var message = t('ruleTest.success', { seconds: seconds });
+
+                            if (!result.pluginEnabled) {
+                                message += ' ' + t('ruleTest.note.pluginDisabled');
+                            }
+
+                            if (!result.ruleEnabled) {
+                                message += ' ' + t('ruleTest.note.ruleDisabled');
+                            }
+
+                            if (!result.withinTimeWindow) {
+                                message += ' ' + t('ruleTest.note.timeWindow');
+                            }
+
+                            setRuleTestStatus(row, message, false);
+                        } else {
+                            setRuleTestStatus(row, translateApiError(result, 'ruleTest.failed'), true);
+                        }
+                    }).catch(function () {
+                        setRuleTestStatus(row, t('ruleTest.failed'), true);
+                    }).then(function () {
+                        setRuleTestBusy(false);
+                    });
+                }
+
                 function addRule(mapping) {
                     mapping = mapping || {};
                     var cloudMapping = isCloudMapping(mapping);
@@ -1969,9 +2123,21 @@
                     var title = createElement('span', 'goveeRuleTitle', t('rule.title'));
                     var removeButton = createButton(t('rule.remove'), 'raised button-secondary goveeSmallButton');
                     removeButton.setAttribute('data-role', 'remove');
+                    var testRuleButton = createButton(t('rule.testRule'), 'raised button-secondary goveeSmallButton');
+                    testRuleButton.setAttribute('data-role', 'testRule');
+                    testRuleButton.title = t('rule.testRuleTitle');
+                    var headerActions = createElement('div', 'goveeRuleHeaderActions');
+                    headerActions.appendChild(testRuleButton);
+                    headerActions.appendChild(removeButton);
                     header.appendChild(title);
-                    header.appendChild(removeButton);
+                    header.appendChild(headerActions);
                     row.appendChild(header);
+
+                    var ruleTestStatus = createElement('div', 'goveeTestStatus goveeRuleTestStatus');
+                    ruleTestStatus.setAttribute('data-role', 'ruleTestStatus');
+                    ruleTestStatus.setAttribute('aria-live', 'polite');
+                    ruleTestStatus.style.display = 'none';
+                    row.appendChild(ruleTestStatus);
 
                     var grid = createElement('div', 'goveeRuleGrid');
 
@@ -2345,6 +2511,10 @@
                         testDevice(row, testButton);
                     });
 
+                    testRuleButton.addEventListener('click', function () {
+                        testRule(row);
+                    });
+
                     removeButton.addEventListener('click', function () {
                         row.remove();
                         renumberRules();
@@ -2529,13 +2699,15 @@
                     renumberRules();
                 }
 
-                function collectMappings() {
-                    var rows = mappingList.querySelectorAll('.goveeRule');
+                function collectMappings(onlyRow) {
+                    var rows = onlyRow ? [onlyRow] : mappingList.querySelectorAll('.goveeRule');
                     var mappings = [];
 
                     for (var i = 0; i < rows.length; i++) {
                         var row = rows[i];
-                        var position = i + 1;
+                        var position = onlyRow
+                            ? Array.prototype.indexOf.call(mappingList.querySelectorAll('.goveeRule'), onlyRow) + 1
+                            : i + 1;
                         var userSelect = row.querySelector('[data-role="user"]');
                         var deviceSelect = row.querySelector('[data-role="device"]');
                         var clientSelect = row.querySelector('[data-role="jellyfinDevice"]');
