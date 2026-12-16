@@ -4,6 +4,9 @@ The local scene code table and scene labels used by Govee Lights are derived fro
 [govee-local-api](https://github.com/Galorhallen/govee-local-api) project (version 3.3.1, Apache-2.0).
 The relevant source data is `govee_local_api/data/model_scenes.json`. Scene control over LAN is experimental.
 
+The optional Govee Cloud mode uses only Govee's official Developer API under Govee's Developer API
+Terms of Service. No third-party source code is included for cloud mode.
+
 ## Apache License, Version 2.0
 
 Apache License

@@ -17,16 +17,22 @@ namespace Jellyfin.Plugin.GoveeLights.Api;
 public class GoveeLightsController : ControllerBase
 {
     private readonly GoveeLanClient _lanClient;
+    private readonly GoveeCloudClient _cloudClient;
     private readonly ILogger<GoveeLightsController> _logger;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="GoveeLightsController"/> class.
     /// </summary>
     /// <param name="lanClient">Govee LAN client.</param>
+    /// <param name="cloudClient">Govee cloud client.</param>
     /// <param name="logger">Logger instance.</param>
-    public GoveeLightsController(GoveeLanClient lanClient, ILogger<GoveeLightsController> logger)
+    public GoveeLightsController(
+        GoveeLanClient lanClient,
+        GoveeCloudClient cloudClient,
+        ILogger<GoveeLightsController> logger)
     {
         _lanClient = lanClient;
+        _cloudClient = cloudClient;
         _logger = logger;
     }
 
@@ -159,5 +165,225 @@ public class GoveeLightsController : ControllerBase
             IsOn = state.IsOn,
             Brightness = state.Brightness
         });
+    }
+
+    /// <summary>
+    /// Lists Govee cloud devices that support cloud-only actions.
+    /// </summary>
+    /// <param name="refresh">Whether to bypass the short server-side cache.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The compatible cloud devices.</returns>
+    [HttpPost("Cloud/Devices")]
+    public async Task<ActionResult<CloudDevicesResult>> CloudDevices(
+        [FromQuery] bool refresh,
+        CancellationToken cancellationToken)
+    {
+        var apiKey = GetCloudApiKey();
+
+        if (apiKey is null)
+        {
+            return Ok(new CloudDevicesResult
+            {
+                ErrorCode = "no_api_key",
+                Error = "A Govee Developer API key is required for cloud actions."
+            });
+        }
+
+        try
+        {
+            var devices = await _cloudClient.GetDevicesAsync(apiKey, refresh, cancellationToken).ConfigureAwait(false);
+            var compatibleDevices = devices
+                .Where(device =>
+                    device.SupportsMainLight
+                    || device.SupportsBackgroundLight
+                    || device.SupportsFan
+                    || device.SupportsLightScenes)
+                .Select(device => new CloudDeviceDto
+                {
+                    DeviceId = device.DeviceId,
+                    Sku = device.Sku,
+                    Name = device.DisplayName,
+                    SupportsMainLight = device.SupportsMainLight,
+                    SupportsBackgroundLight = device.SupportsBackgroundLight,
+                    SupportsFan = device.SupportsFan,
+                    SupportsScenes = device.SupportsLightScenes
+                })
+                .OrderBy(device => device.Name, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(device => device.Sku, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            return Ok(new CloudDevicesResult
+            {
+                Devices = compatibleDevices
+            });
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return StatusCode(499);
+        }
+        catch (GoveeCloudException ex)
+        {
+            _logger.LogWarning(ex, "Govee Cloud device request failed with {ErrorCode}.", ex.ErrorCode);
+
+            return Ok(new CloudDevicesResult
+            {
+                Error = ex.Message,
+                ErrorCode = ex.ErrorCode
+            });
+        }
+    }
+
+    /// <summary>
+    /// Lists Govee Home light scenes for a cloud device.
+    /// </summary>
+    /// <param name="request">Request containing the device id and SKU.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The available scenes.</returns>
+    [HttpPost("Cloud/Scenes")]
+    public async Task<ActionResult<CloudScenesResult>> CloudScenes(
+        [FromBody] CloudScenesRequest? request,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(request?.DeviceId) || string.IsNullOrWhiteSpace(request.Sku))
+        {
+            return Ok(new CloudScenesResult
+            {
+                ErrorCode = "invalid_device",
+                Error = "A cloud device id and SKU are required."
+            });
+        }
+
+        var apiKey = GetCloudApiKey();
+
+        if (apiKey is null)
+        {
+            return Ok(new CloudScenesResult
+            {
+                ErrorCode = "no_api_key",
+                Error = "A Govee Developer API key is required for cloud actions."
+            });
+        }
+
+        try
+        {
+            var scenes = await _cloudClient.GetScenesAsync(
+                apiKey,
+                request.Sku,
+                request.DeviceId,
+                request.Refresh,
+                cancellationToken).ConfigureAwait(false);
+
+            var sceneDtos = scenes
+                .OrderBy(scene => string.Equals(scene.Source, "static", StringComparison.Ordinal) ? 0 : 1)
+                .ThenBy(scene => scene.Name, StringComparer.OrdinalIgnoreCase)
+                .Select(scene => new CloudSceneDto
+                {
+                    Key = scene.Type + "|" + scene.Instance + "|" + scene.ValueJson,
+                    Name = scene.Name,
+                    Type = scene.Type,
+                    Instance = scene.Instance,
+                    ValueJson = scene.ValueJson,
+                    Source = scene.Source
+                })
+                .ToList();
+
+            return Ok(new CloudScenesResult
+            {
+                Scenes = sceneDtos
+            });
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return StatusCode(499);
+        }
+        catch (GoveeCloudException ex)
+        {
+            _logger.LogWarning(ex, "Govee Cloud scene request failed with {ErrorCode}.", ex.ErrorCode);
+
+            return Ok(new CloudScenesResult
+            {
+                Error = ex.Message,
+                ErrorCode = ex.ErrorCode
+            });
+        }
+    }
+
+    /// <summary>
+    /// Queries the cloud-reported state of a device.
+    /// </summary>
+    /// <param name="request">Request containing the device id and SKU.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The cloud state that Govee reports, including unknown fields.</returns>
+    [HttpPost("Cloud/Test")]
+    public async Task<ActionResult<CloudTestResult>> CloudTest(
+        [FromBody] CloudTestRequest? request,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(request?.DeviceId) || string.IsNullOrWhiteSpace(request.Sku))
+        {
+            return Ok(new CloudTestResult
+            {
+                ErrorCode = "invalid_device",
+                Error = "A cloud device id and SKU are required."
+            });
+        }
+
+        var apiKey = GetCloudApiKey();
+
+        if (apiKey is null)
+        {
+            return Ok(new CloudTestResult
+            {
+                DeviceId = request.DeviceId,
+                Sku = request.Sku,
+                ErrorCode = "no_api_key",
+                Error = "A Govee Developer API key is required for cloud actions."
+            });
+        }
+
+        try
+        {
+            var state = await _cloudClient.GetStateAsync(
+                apiKey,
+                request.Sku,
+                request.DeviceId,
+                true,
+                cancellationToken).ConfigureAwait(false);
+
+            return Ok(new CloudTestResult
+            {
+                DeviceId = request.DeviceId,
+                Sku = request.Sku,
+                Name = state.DeviceName,
+                Online = state.Online,
+                PowerOn = state.PowerOn,
+                Brightness = state.Brightness,
+                MainLightOn = state.MainLightOn,
+                BackgroundLightOn = state.BackgroundLightOn,
+                FanOn = state.FanOn
+            });
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return StatusCode(499);
+        }
+        catch (GoveeCloudException ex)
+        {
+            _logger.LogWarning(ex, "Govee Cloud test request failed with {ErrorCode}.", ex.ErrorCode);
+
+            return Ok(new CloudTestResult
+            {
+                DeviceId = request.DeviceId,
+                Sku = request.Sku,
+                Error = ex.Message,
+                ErrorCode = ex.ErrorCode
+            });
+        }
+    }
+
+    private static string? GetCloudApiKey()
+    {
+        var key = Plugin.Instance?.Configuration?.CloudApiKey;
+        return string.IsNullOrWhiteSpace(key) ? null : key.Trim();
     }
 }

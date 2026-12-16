@@ -41,7 +41,7 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
     public override string Name => "Govee Lights";
 
     /// <inheritdoc />
-    public override string Description => "Controls Govee lights over the local network while a selected Jellyfin user is playing: dim, color, local scene, or turn off, with restore when playback pauses or stops.";
+    public override string Description => "Controls Govee lights over LAN while a selected Jellyfin user is playing, with optional Govee Cloud actions for separate main-light/background-ring power, fan power, and Govee Home scenes. LAN is the default and requires no API key.";
 
     /// <inheritdoc />
     public override Guid Id => PluginId;

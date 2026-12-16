@@ -121,6 +121,7 @@ public sealed class GoveePlaybackService : BackgroundService
             {
                 if (mapping is null
                     || !mapping.Enabled
+                    || string.Equals(mapping.ConnectionType, "cloud", StringComparison.OrdinalIgnoreCase)
                     || !Guid.TryParse(mapping.UserId, out var mappingUserId)
                     || mappingUserId == Guid.Empty
                     || !GoveeIp.TryNormalize(mapping.DeviceIp, out var normalizedIp))

@@ -176,6 +176,23 @@
                 margin: 0.25em 0 0.75em;
             }
 
+            .goveeCloudActions {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: 0.8em;
+                margin: 0.75em 0;
+            }
+
+            #cloudStatus {
+                min-height: 1.4em;
+                margin: 0;
+            }
+
+            #GoveeCloudApiKey {
+                max-width: 42em;
+            }
+
             @media (max-width: 800px) {
                 .goveeSettingsGrid,
                 .goveeRuleGrid,
@@ -193,9 +210,10 @@
                             <h2 class="sectionTitle">Govee Lights</h2>
                         </div>
                         <p class="fieldDescription" data-i18n="intro">
-                            Controls Govee lights locally over LAN while a selected Jellyfin user is playing. Rules can dim, set a color,
-                            activate a local scene, or turn the device off. When the user pauses or stops, the previous state is restored
-                            automatically. Everything runs on your local network without a cloud account.
+                            Controls Govee lights while a selected Jellyfin user is playing. Rules can dim, set a color, activate
+                            a local scene, or turn the device off over LAN. An optional Govee Developer API key adds cloud-only
+                            controls such as the H1310's separate main and background light switches, fan power, and Govee Home
+                            scenes. The previous state is restored automatically when the user pauses or stops.
                         </p>
                     </div>
 
@@ -211,7 +229,7 @@
                         <div class="inputContainer">
                             <label class="inputLabel inputLabelUnfocused" for="FadeDurationMs" data-i18n="fade.label">Fade duration (ms)</label>
                             <input id="FadeDurationMs" type="number" is="emby-input" min="0" max="10000" step="50" />
-                            <div class="fieldDescription" data-i18n="fade.description">How long dimming and restoration take. 0 is instant. Recommended: 800.</div>
+                            <div class="fieldDescription" data-i18n="fade.description">How long LAN brightness dimming and restoration take. 0 is instant. Recommended: 800.</div>
                         </div>
                         <div class="inputContainer">
                             <label class="inputLabel inputLabelUnfocused" for="RestoreDelayMs" data-i18n="restoreDelay.label">Restoration delay (ms)</label>
@@ -226,9 +244,9 @@
                             <span data-i18n="onlyWhenOn.label">Act only when the light is on</span>
                         </label>
                         <div class="fieldDescription" data-i18n="onlyWhenOn.description">
-                            When enabled, the rule is skipped if the device reports that the light is off. When disabled, the rule may turn
-                            the light on and restore the previous power state afterwards. If the device does not answer status queries, the
-                            rule is applied anyway (except Turn off).
+                            When enabled, the rule is skipped if the device reports that it is off. For cloud actions, Govee's
+                            whole-device power state is checked. When disabled, the rule is still applied when the device reports
+                            off.
                         </div>
                     </div>
 
@@ -240,8 +258,43 @@
                         <div class="fieldDescription" data-i18n="restorePrevious.description">
                             The previous brightness is restored when playback pauses or stops. For Color and Scene actions, the previous
                             color is also restored when it can be read; Turn off restores the previous power state. If brightness cannot be
-                            read from the device, the "Restore to" value in the rule is used.
+                            read from the device, the "Restore to" value in the rule is used. Cloud scenes restore the brightness, color
+                            and power state Govee reports.
                         </div>
+                    </div>
+
+                    <div class="verticalSection">
+                        <div class="sectionTitleContainer">
+                            <h2 class="sectionTitle" data-i18n="cloud.title">Govee Cloud (optional)</h2>
+                        </div>
+                        <p class="fieldDescription" data-i18n="cloud.description">
+                            Optional. A Govee Developer API key adds cloud-only controls: separate main and background light
+                            switches on H1310-style ceiling lights, fan power, and Govee Home scenes. The key is stored in
+                            Jellyfin's plugin configuration. LAN rules keep working without it.
+                        </p>
+                        <div class="inputContainer">
+                            <label class="inputLabel inputLabelUnfocused" for="GoveeCloudApiKey" data-i18n="cloud.apiKeyLabel">Govee Developer API key</label>
+                            <input id="GoveeCloudApiKey" type="password" is="emby-input" autocomplete="off" spellcheck="false" />
+                            <div class="fieldDescription" data-i18n="cloud.apiKeyDescription">
+                                The key is sent only to Govee's official Developer API. Apply for a key in Govee Home
+                                (Profile → Settings → Apply for API Key); Govee emails the key. Only one key per account is valid
+                                at a time. Cloud control is subject to Govee's API rate limits.
+                            </div>
+                        </div>
+                        <p class="fieldDescription">
+                            <a href="https://developer.govee.com/" target="_blank" rel="noopener noreferrer" data-i18n="cloud.apiKeyLink">Govee Developer API</a>
+                        </p>
+                        <div class="goveeCloudActions">
+                            <button is="emby-button" type="button" id="refreshCloudButton" class="raised button-secondary"><span data-i18n="cloud.refresh">Refresh cloud devices</span></button>
+                            <div id="cloudStatus" class="fieldDescription" role="status" aria-live="polite"></div>
+                        </div>
+                        <p class="fieldDescription" data-i18n="cloud.scope">
+                            Cloud actions appear only for compatible Govee Cloud entries in the device list. Govee's API may
+                            not update the separate main-light, background-ring, or fan switch state after a command
+                            (observed with H1310). Restore uses the state read at the start; if it is unavailable, the
+                            previous-state option uses the opposite of the action. Choose On, Off, or Leave as is under
+                            Advanced for predictable restores.
+                        </p>
                     </div>
 
                     <div class="verticalSection">
@@ -249,10 +302,12 @@
                             <div>
                                 <h2 class="sectionTitle" data-i18n="rules.title">User rules</h2>
                                 <p class="fieldDescription" data-i18n="rules.description">
-                                    When a user is playing (and not paused), the rule performs its selected action: dimming by default,
-                                    or color, scene, or off. When the user pauses or stops, the previous state is restored. If several
-                                    users are linked to the same device, the light is restored only when none of them is playing. If a
-                                    rule has a specific Jellyfin device selected, the rule reacts only when that client is playing.
+                                    When a user is playing (and not paused), the rule performs its selected action. LAN rules can
+                                    dim, color, use local scenes or turn off. Cloud rules can control separate ceiling-light zones,
+                                    fan power and Govee Home scenes. When the user pauses or stops, the previous state is restored.
+                                    If several users are linked to the same device, the light is restored only when none of them is
+                                    playing. If a rule has a specific Jellyfin device selected, the rule reacts only when that
+                                    client is playing.
                                 </p>
                             </div>
                             <div class="goveeHeaderButtons">
@@ -263,7 +318,7 @@
                         <div id="discoveryStatus" class="fieldDescription" role="status" aria-live="polite"></div>
                         <div id="mappingList"></div>
                         <div id="mappingEmpty" class="goveeEmpty fieldDescription" data-i18n="rules.empty">
-                            No rules yet. Press "Scan for devices" to find Govee lights on the network, or press "Add rule" and enter the device's IP manually.
+                            No rules yet. Press "Scan for devices" to find Govee lights on the network, or press "Add rule" and choose a local or cloud device.
                         </div>
                     </div>
 
@@ -288,22 +343,22 @@
 
                 var TRANSLATIONS = {
                     en: {
-                        'intro': 'Controls Govee lights locally over LAN while a selected Jellyfin user is playing. Rules can dim, set a color, activate a local scene, or turn the device off. When the user pauses or stops, the previous state is restored automatically. Everything runs on your local network without a cloud account.',
+                        'intro': 'Controls Govee lights while a selected Jellyfin user is playing. Rules can dim, set a color, activate a local scene, or turn the device off over LAN. An optional Govee Developer API key adds cloud-only controls such as the H1310\'s separate main and background light switches, fan power, and Govee Home scenes. The previous state is restored automatically when the user pauses or stops.',
                         'enable.label': 'Enable Govee Lights',
                         'enable.description': 'Turn off to temporarily stop all rules. Lights that are already changed are restored immediately.',
                         'fade.label': 'Fade duration (ms)',
-                        'fade.description': 'How long dimming and restoration take. 0 is instant. Recommended: 800.',
+                        'fade.description': 'How long LAN brightness dimming and restoration take. 0 is instant. Recommended: 800.',
                         'restoreDelay.label': 'Restoration delay (ms)',
                         'restoreDelay.description': 'A short delay prevents the light from flickering at the next episode. Recommended: 750.',
                         'onlyWhenOn.label': 'Act only when the light is on',
-                        'onlyWhenOn.description': 'When enabled, the rule is skipped if the device reports that the light is off. When disabled, the rule may turn the light on and restore the previous power state afterwards. If the device does not answer status queries, the rule is applied anyway (except Turn off).',
+                        'onlyWhenOn.description': 'When enabled, the rule is skipped if the device reports that it is off. For cloud actions, Govee\'s whole-device power state is checked. When disabled, the rule is still applied when the device reports off.',
                         'restorePrevious.label': 'Restore previous brightness',
-                        'restorePrevious.description': 'The previous brightness is restored when playback pauses or stops. For Color and Scene actions, the previous color is also restored when it can be read; Turn off restores the previous power state. If brightness cannot be read from the device, the "Restore to" value in the rule is used.',
+                        'restorePrevious.description': 'The previous brightness is restored when playback pauses or stops. For Color and Scene actions, the previous color is also restored when it can be read; Turn off restores the previous power state. If brightness cannot be read from the device, the "Restore to" value in the rule is used. Cloud scenes restore the brightness, color and power state Govee reports.',
                         'rules.title': 'User rules',
-                        'rules.description': 'When a user is playing (and not paused), the rule performs its selected action: dimming by default, or color, scene, or off. When the user pauses or stops, the previous state is restored. If several users are linked to the same device, the light is restored only when none of them is playing. If a rule has a specific Jellyfin device selected, the rule reacts only when that client is playing.',
+                        'rules.description': 'When a user is playing (and not paused), the rule performs its selected action. LAN rules can dim, color, use local scenes or turn off. Cloud rules can control separate ceiling-light zones, fan power and Govee Home scenes. When the user pauses or stops, the previous state is restored. If several users are linked to the same device, the light is restored only when none of them is playing. If a rule has a specific Jellyfin device selected, the rule reacts only when that client is playing.',
                         'rules.scan': 'Scan for devices',
                         'rules.add': 'Add rule',
-                        'rules.empty': 'No rules yet. Press "Scan for devices" to find Govee lights on the network, or press "Add rule" and enter the device\'s IP manually.',
+                        'rules.empty': 'No rules yet. Press "Scan for devices" to find Govee lights on the network, or press "Add rule" and choose a local or cloud device.',
                         'save': 'Save',
                         'common.unknownDevice': 'Unknown device',
                         'common.goveeDevice': 'Govee device',
@@ -312,6 +367,9 @@
                         'jellyfin.savedDevice': 'Saved Jellyfin device',
                         'jellyfin.savedSuffix': '(saved)',
                         'device.choose': 'Choose Govee device…',
+                        'device.lanGroup': 'Local network',
+                        'device.cloudGroup': 'Govee Cloud',
+                        'device.cloudSavedSuffix': '(saved)',
                         'device.manualOption': 'Enter IP manually…',
                         'rule.title': 'Rule',
                         'rule.remove': 'Remove',
@@ -328,7 +386,7 @@
                         'rule.restoreLabel': 'Restore to (%)',
                         'rule.restoreDescription': 'Fallback brightness when the previous state cannot be read.',
                         'rule.enabled': 'Rule active',
-                        'rule.advanced': 'Advanced: color, scene and power',
+                        'rule.advanced': 'Advanced: action, color, scene and power',
                         'rule.actionLabel': 'Advanced action',
                         'rule.actionDescription': 'Dim uses the dim brightness. Color applies the selected color at the dim brightness. Scene activates a locally supported scene. Off turns the device off while the rule is active.',
                         'rule.actionDim': 'Dim brightness',
@@ -343,9 +401,51 @@
                         'rule.sceneNone': 'No local scenes available for this device',
                         'rule.sceneSavedOption': 'Scene {code} (saved)',
                         'rule.offWarning': 'Note: on devices with both a light and a fan (for example the H1310), the power command may affect the whole device. Test this before relying on it.',
+                        'rule.actionPlaceholder': 'Choose action',
+                        'rule.actionCloudScene': 'Govee Home scene',
+                        'rule.actionCloudMainOff': 'Main light: off',
+                        'rule.actionCloudMainOn': 'Main light: on',
+                        'rule.actionCloudBackgroundOff': 'Background ring: off',
+                        'rule.actionCloudBackgroundOn': 'Background ring: on',
+                        'rule.actionCloudFanOff': 'Fan: off',
+                        'rule.actionCloudFanOn': 'Fan: on',
+                        'cloud.title': 'Govee Cloud (optional)',
+                        'cloud.description': 'Optional. A Govee Developer API key adds cloud-only controls: separate main and background light switches on H1310-style ceiling lights, fan power, and Govee Home scenes. The key is stored in the Jellyfin plugin configuration. LAN rules keep working without it.',
+                        'cloud.apiKeyLabel': 'Govee Developer API key',
+                        'cloud.apiKeyDescription': 'The key is sent only to the official Govee Developer API. Apply for a key in Govee Home (Profile → Settings → Apply for API Key); Govee emails the key. Only one key per account is valid at a time. Cloud control is subject to Govee API rate limits.',
+                        'cloud.apiKeyLink': 'Govee Developer API',
+                        'cloud.refresh': 'Refresh cloud devices',
+                        'cloud.refreshing': 'Refreshing cloud devices…',
+                        'cloud.devicesLoading': 'Loading cloud devices…',
+                        'cloud.devicesFound': '{count} cloud devices are available.',
+                        'cloud.devicesFoundOne': '1 cloud device is available.',
+                        'cloud.noDevices': 'No compatible cloud devices were returned for this API key.',
+                        'cloud.loadFailed': 'Could not load cloud devices.',
+                        'cloud.needSave': 'Save the API key first, then refresh cloud devices.',
+                        'cloud.scope': 'Cloud actions appear only for compatible Govee Cloud entries in the device list. Govee\'s API may not update the separate main-light, background-ring, or fan switch state after a command (observed with H1310). Restore uses the state read at the start; if it is unavailable, the previous-state option uses the opposite of the action. Choose On, Off, or Leave as is under Advanced for predictable restores.',
+                        'cloud.actionNoActions': 'No cloud actions are available for this device.',
+                        'cloud.actionDescription': 'Cloud actions use the official Govee API. Add a separate LAN rule for brightness, color, or local scenes on the same light.',
+                        'cloud.sceneLabel': 'Govee Home scene',
+                        'cloud.sceneDescription': 'Scenes come from the official Govee API and depend on the selected device and Govee account.',
+                        'cloud.sceneChoose': 'Choose scene…',
+                        'cloud.sceneNone': 'No Govee Home scenes were returned for this device.',
+                        'cloud.sceneLoading': 'Loading scenes…',
+                        'cloud.sceneLoadFailed': 'Could not load Govee Home scenes.',
+                        'cloud.sceneSavedSuffix': '(saved)',
+                        'cloud.restoreLabel': 'Restore after playback',
+                        'cloud.restoreDescription': 'Choose what happens when playback stops. "Previous state" restores the value Govee reports; when Govee does not report it, it falls back to the opposite of the action.',
+                        'cloud.restorePrevious': 'Previous state (fallback: opposite)',
+                        'cloud.restoreOn': 'On',
+                        'cloud.restoreOff': 'Off',
+                        'cloud.restoreNone': 'Leave as is',
                         'test.invalidIp': 'Enter a valid IPv4 address first.',
                         'test.testing': 'Testing {ip}…',
+                        'test.cloudChecking': 'Checking cloud device…',
                         'test.connected': 'Connected: the light is {state}.',
+                        'test.cloudConnected': 'Connected to Govee Cloud.',
+                        'test.cloudOn': 'Cloud: device is on, {brightness}% brightness.',
+                        'test.cloudOff': 'Cloud: device is off.',
+                        'test.cloudOffline': 'Govee Cloud reports this device offline.',
                         'test.on': 'on, {brightness}% brightness',
                         'test.off': 'off',
                         'test.noResponse': 'No response from the device.',
@@ -363,6 +463,10 @@
                         'validation.restoreRange': 'Rule {position}: "Restore to" must be a number between 1 and 100.',
                         'validation.colorInvalid': 'Rule {position} has an invalid color.',
                         'validation.sceneMissing': 'Rule {position} uses a scene, but no local scene is selected for the selected Govee device.',
+                        'validation.actionMissing': 'Rule {position} has no valid action.',
+                        'validation.cloudActionMissing': 'Rule {position} is missing a cloud action.',
+                        'validation.cloudDeviceMissing': 'Rule {position} is missing a Govee Cloud device.',
+                        'validation.cloudSceneMissing': 'Rule {position} uses a Govee Home scene, but no scene is selected.',
                         'validation.fadeRange': 'Fade duration must be a number between 0 and 10000.',
                         'validation.restoreDelayRange': 'Restoration delay must be a number between 0 and 30000.',
                         'error.save': 'Could not save the settings. Check that you are logged in as an administrator and try again.',
@@ -370,25 +474,31 @@
                         'api.invalid_ip': 'Enter a valid IPv4 address.',
                         'api.udp_listen_failed': 'Jellyfin cannot listen on UDP port 4002. The port is probably in use by another program.',
                         'api.scan_send_failed': 'Could not send the UDP scan on the network. Check that the Jellyfin server has access to the LAN.',
-                        'api.no_response': 'No response from the device. Check the IP address, that LAN Control is enabled in Govee Home, and that the device is on the same network.'
+                        'api.no_response': 'No response from the device. Check the IP address, that LAN Control is enabled in Govee Home, and that the device is on the same network.',
+                        'api.no_api_key': 'Enter and save a Govee Developer API key first.',
+                        'api.invalid_api_key': 'Govee Cloud rejected the API key. Check that it is correct.',
+                        'api.rate_limited': 'Govee Cloud rate limit reached. Try again in a moment.',
+                        'api.cloud_unreachable': 'Could not reach Govee Cloud. Check the internet connection of the Jellyfin server.',
+                        'api.cloud_error': 'Govee Cloud returned an error. Check the Jellyfin log for details.',
+                        'api.invalid_device': 'The cloud device selection is missing or invalid.'
                     },
                     da: {
-                        'intro': 'Styrer Govee-lys lokalt via LAN, mens en valgt Jellyfin-bruger afspiller. Regler kan dæmpe, sætte en farve, aktivere en lokal scene eller slukke enheden. Når brugeren pauser eller stopper, gendannes den tidligere tilstand automatisk. Alt foregår på dit lokale netværk uden cloud-konto.',
+                        'intro': 'Styrer Govee-lys, mens en valgt Jellyfin-bruger afspiller. Regler kan dæmpe, sætte en farve, aktivere en lokal scene eller slukke enheden via LAN. En valgfri Govee Developer API-nøgle tilføjer funktioner, der kun findes via Govee Cloud: separate kontakter til hoved- og baggrundslys på H1310-lignende loftlys, blæserstrøm og Govee Home-scener. Den tidligere tilstand gendannes automatisk, når brugeren pauser eller stopper.',
                         'enable.label': 'Aktivér Govee Lights',
                         'enable.description': 'Slå fra for midlertidigt at stoppe alle regler. Lys, der allerede er ændret, gendannes straks.',
                         'fade.label': 'Overgangstid (ms)',
-                        'fade.description': 'Hvor lang tid dæmpning og gendannelse tager. 0 er øjeblikkeligt. Anbefalet: 800.',
+                        'fade.description': 'Hvor lang tid LAN-lysstyrkedæmpning og gendannelse tager. 0 er øjeblikkeligt. Anbefalet: 800.',
                         'restoreDelay.label': 'Forsinkelse før gendannelse (ms)',
                         'restoreDelay.description': 'En kort forsinkelse undgår, at lyset blinker ved næste afsnit eller episode. Anbefalet: 750.',
                         'onlyWhenOn.label': 'Handl kun, når lyset er tændt',
-                        'onlyWhenOn.description': 'Når den er slået til, springes reglen over, hvis enheden rapporterer, at lyset er slukket. Når den er slået fra, kan reglen tænde lyset og gendanne den tidligere strømtilstand bagefter. Hvis enheden ikke svarer på status, anvendes reglen alligevel (undtagen Sluk).',
+                        'onlyWhenOn.description': 'Når den er slået til, springes reglen over, hvis enheden rapporterer, at den er slukket. For cloud-handlinger kontrolleres Govees strømtilstand for hele enheden. Når den er slået fra, anvendes reglen stadig, når enheden rapporterer slukket.',
                         'restorePrevious.label': 'Gendan den tidligere lysstyrke',
-                        'restorePrevious.description': 'Den tidligere lysstyrke gendannes, når afspilningen pauses eller stopper. For Farve- og Scene-handlinger gendannes den tidligere farve også, når den kan aflæses; Sluk gendanner den tidligere strømtilstand. Hvis lysstyrken ikke kan aflæses fra enheden, bruges værdien "Gendan til" i reglen.',
+                        'restorePrevious.description': 'Den tidligere lysstyrke gendannes, når afspilningen pauses eller stopper. For Farve- og Scene-handlinger gendannes den tidligere farve også, når den kan aflæses; Sluk gendanner den tidligere strømtilstand. Hvis lysstyrken ikke kan aflæses fra enheden, bruges værdien "Gendan til" i reglen. Cloud-scener gendanner den lysstyrke, farve og strømtilstand, som Govee rapporterer.',
                         'rules.title': 'Brugerregler',
-                        'rules.description': 'Når en bruger afspiller (og ikke har pause), udfører reglen sin valgte handling: som standard dæmpning, eller farve, scene eller sluk. Når brugeren pauser eller stopper, gendannes den tidligere tilstand. Er flere brugere koblet til samme enhed, gendannes lyset først, når ingen af dem afspiller. Har en regel valgt en bestemt Jellyfin-enhed, reagerer reglen kun, når netop den klient afspiller.',
+                        'rules.description': 'Når en bruger afspiller (og ikke har pause), udfører reglen sin valgte handling. LAN-regler kan dæmpe, sætte farve, bruge lokale scener eller slukke. Cloud-regler kan styre separate loftlys-zoner, blæserstrøm og Govee Home-scener. Når brugeren pauser eller stopper, gendannes den tidligere tilstand. Er flere brugere koblet til samme enhed, gendannes lyset først, når ingen af dem afspiller. Har en regel valgt en bestemt Jellyfin-enhed, reagerer reglen kun, når netop den klient afspiller.',
                         'rules.scan': 'Scan efter enheder',
                         'rules.add': 'Tilføj regel',
-                        'rules.empty': 'Ingen regler endnu. Tryk på "Scan efter enheder" for at finde Govee-lys på netværket, eller tryk på "Tilføj regel" og indtast enhedens IP manuelt.',
+                        'rules.empty': 'Ingen regler endnu. Tryk på "Scan efter enheder" for at finde Govee-lys på netværket, eller tryk på "Tilføj regel" og vælg en lokal eller cloud-enhed.',
                         'save': 'Gem',
                         'common.unknownDevice': 'Ukendt enhed',
                         'common.goveeDevice': 'Govee-enhed',
@@ -397,6 +507,9 @@
                         'jellyfin.savedDevice': 'Gemt Jellyfin-enhed',
                         'jellyfin.savedSuffix': '(gemt)',
                         'device.choose': 'Vælg Govee-enhed…',
+                        'device.lanGroup': 'Lokalt netværk',
+                        'device.cloudGroup': 'Govee Cloud',
+                        'device.cloudSavedSuffix': '(gemt)',
                         'device.manualOption': 'Indtast IP manuelt…',
                         'rule.title': 'Regel',
                         'rule.remove': 'Fjern',
@@ -413,7 +526,7 @@
                         'rule.restoreLabel': 'Gendan til (%)',
                         'rule.restoreDescription': 'Fallback-lysstyrke, hvis den tidligere tilstand ikke kan aflæses.',
                         'rule.enabled': 'Regel aktiv',
-                        'rule.advanced': 'Avanceret: farve, scene og strøm',
+                        'rule.advanced': 'Avanceret: handling, farve, scene og strøm',
                         'rule.actionLabel': 'Avanceret handling',
                         'rule.actionDescription': 'Dæmp bruger lysstyrken ovenfor. Farve anvender den valgte farve ved dæmp-lysstyrken. Scene aktiverer en lokalt understøttet scene. Sluk slukker enheden, mens reglen er aktiv.',
                         'rule.actionDim': 'Dæmp lysstyrke',
@@ -428,9 +541,51 @@
                         'rule.sceneNone': 'Ingen lokale scener tilgængelige for denne enhed',
                         'rule.sceneSavedOption': 'Scene {code} (gemt)',
                         'rule.offWarning': 'Bemærk: På enheder med både lys og blæser (f.eks. H1310) kan strømkommandoen påvirke hele enheden. Test det, før du bruger Sluk.',
+                        'rule.actionPlaceholder': 'Vælg handling',
+                        'rule.actionCloudScene': 'Govee Home-scene',
+                        'rule.actionCloudMainOff': 'Hovedlys: sluk',
+                        'rule.actionCloudMainOn': 'Hovedlys: tænd',
+                        'rule.actionCloudBackgroundOff': 'Baggrundsring: sluk',
+                        'rule.actionCloudBackgroundOn': 'Baggrundsring: tænd',
+                        'rule.actionCloudFanOff': 'Blæser: sluk',
+                        'rule.actionCloudFanOn': 'Blæser: tænd',
+                        'cloud.title': 'Govee Cloud (valgfrit)',
+                        'cloud.description': 'Valgfrit. En Govee Developer API-nøgle tilføjer funktioner, der kun findes via Govee Cloud: separate kontakter til hoved- og baggrundslys på H1310-lignende loftlys, blæserstrøm og Govee Home-scener. Nøglen gemmes i Jellyfins plugin-konfiguration. LAN-regler virker fortsat uden den.',
+                        'cloud.apiKeyLabel': 'Govee Developer API-nøgle',
+                        'cloud.apiKeyDescription': 'Nøglen sendes kun til Govees officielle Developer API. Ansøg om en nøgle i Govee Home (Profil → Indstillinger → Apply for API Key); Govee sender nøglen på e-mail. Kun én nøgle pr. konto er gyldig ad gangen. Cloud-styring er underlagt Govees API-ratebegrænsninger.',
+                        'cloud.apiKeyLink': 'Govee Developer API',
+                        'cloud.refresh': 'Opdater cloud-enheder',
+                        'cloud.refreshing': 'Opdaterer cloud-enheder…',
+                        'cloud.devicesLoading': 'Indlæser cloud-enheder…',
+                        'cloud.devicesFound': '{count} cloud-enheder er tilgængelige.',
+                        'cloud.devicesFoundOne': '1 cloud-enhed er tilgængelig.',
+                        'cloud.noDevices': 'Der blev ikke fundet kompatible cloud-enheder til denne API-nøgle.',
+                        'cloud.loadFailed': 'Kunne ikke indlæse cloud-enheder.',
+                        'cloud.needSave': 'Gem API-nøglen først, og opdater derefter cloud-enheder.',
+                        'cloud.scope': 'Cloud-handlinger vises kun for kompatible Govee Cloud-poster i enhedslisten. Govees API opdaterer måske ikke den separate status for hovedlys, baggrundsring eller blæser efter en kommando (set med H1310). Gendannelse bruger tilstanden, der blev læst ved start; hvis den mangler, gendanner "Tidligere tilstand" det modsatte af handlingen. Vælg Til, Fra eller Lad være under Avanceret for forudsigelig gendannelse.',
+                        'cloud.actionNoActions': 'Der er ingen cloud-handlinger tilgængelige for denne enhed.',
+                        'cloud.actionDescription': 'Cloud-handlinger bruger Govees officielle API. Tilføj en separat LAN-regel for lysstyrke, farve eller lokale scener på samme lys.',
+                        'cloud.sceneLabel': 'Govee Home-scene',
+                        'cloud.sceneDescription': 'Scenerne kommer fra Govees API og afhænger af den valgte enhed og Govee-konto.',
+                        'cloud.sceneChoose': 'Vælg scene…',
+                        'cloud.sceneNone': 'Der blev ikke fundet Govee Home-scener til denne enhed.',
+                        'cloud.sceneLoading': 'Indlæser scener…',
+                        'cloud.sceneLoadFailed': 'Kunne ikke indlæse Govee Home-scener.',
+                        'cloud.sceneSavedSuffix': '(gemt)',
+                        'cloud.restoreLabel': 'Gendan efter afspilning',
+                        'cloud.restoreDescription': 'Vælg, hvad der skal ske, når afspilningen stopper. "Tidligere tilstand" gendanner den værdi, Govee rapporterer; hvis Govee ikke rapporterer den, bruges det modsatte af handlingen.',
+                        'cloud.restorePrevious': 'Tidligere tilstand (fallback: modsat)',
+                        'cloud.restoreOn': 'Tændt',
+                        'cloud.restoreOff': 'Slukket',
+                        'cloud.restoreNone': 'Lad være',
                         'test.invalidIp': 'Indtast en gyldig IPv4-adresse først.',
                         'test.testing': 'Tester {ip}…',
+                        'test.cloudChecking': 'Kontrollerer cloud-enhed…',
                         'test.connected': 'Forbundet: lyset er {state}.',
+                        'test.cloudConnected': 'Forbundet til Govee Cloud.',
+                        'test.cloudOn': 'Cloud: enheden er tændt, {brightness} % lysstyrke.',
+                        'test.cloudOff': 'Cloud: enheden er slukket.',
+                        'test.cloudOffline': 'Govee Cloud rapporterer, at denne enhed er offline.',
                         'test.on': 'tændt, {brightness}% lysstyrke',
                         'test.off': 'slukket',
                         'test.noResponse': 'Ingen svar fra enheden.',
@@ -448,6 +603,10 @@
                         'validation.restoreRange': 'Regel {position}: "Gendan til" skal være et tal mellem 1 og 100.',
                         'validation.colorInvalid': 'Regel {position} har en ugyldig farve.',
                         'validation.sceneMissing': 'Regel {position} bruger en scene, men der er ingen lokal scene valgt til den valgte Govee-enhed.',
+                        'validation.actionMissing': 'Regel {position} har ingen gyldig handling.',
+                        'validation.cloudActionMissing': 'Regel {position} mangler en cloud-handling.',
+                        'validation.cloudDeviceMissing': 'Regel {position} mangler en Govee Cloud-enhed.',
+                        'validation.cloudSceneMissing': 'Regel {position} bruger en Govee Home-scene, men der er ingen scene valgt.',
                         'validation.fadeRange': 'Overgangstid skal være et tal mellem 0 og 10000.',
                         'validation.restoreDelayRange': 'Forsinkelse før gendannelse skal være et tal mellem 0 og 30000.',
                         'error.save': 'Kunne ikke gemme indstillingerne. Kontroller, at du er logget ind som administrator, og prøv igen.',
@@ -455,7 +614,13 @@
                         'api.invalid_ip': 'Indtast en gyldig IPv4-adresse.',
                         'api.udp_listen_failed': 'Jellyfin kan ikke lytte på UDP-port 4002. Porten er sandsynligvis optaget af et andet program.',
                         'api.scan_send_failed': 'Kunne ikke sende UDP-scanning på netværket. Kontroller, at Jellyfin-serveren har adgang til LAN\'et.',
-                        'api.no_response': 'Ingen svar fra enheden. Kontroller IP-adressen, at LAN-kontrol er slået til i Govee Home, og at enheden er på samme netværk.'
+                        'api.no_response': 'Ingen svar fra enheden. Kontroller IP-adressen, at LAN-kontrol er slået til i Govee Home, og at enheden er på samme netværk.',
+                        'api.no_api_key': 'Indtast og gem en Govee Developer API-nøgle først.',
+                        'api.invalid_api_key': 'Govee Cloud afviste API-nøglen. Kontroller, at den er korrekt.',
+                        'api.rate_limited': 'Govee Clouds ratebegrænsning er nået. Prøv igen om et øjeblik.',
+                        'api.cloud_unreachable': 'Kunne ikke nå Govee Cloud. Kontroller Jellyfin-serverens internetforbindelse.',
+                        'api.cloud_error': 'Govee Cloud returnerede en fejl. Se Jellyfin-loggen for detaljer.',
+                        'api.invalid_device': 'Cloud-enhedsvalget mangler eller er ugyldigt.'
                     }
                 };
 
@@ -547,11 +712,20 @@
                 var discoveryStatus = root.querySelector('#discoveryStatus');
                 var discoverButton = root.querySelector('#discoverButton');
                 var addRuleButton = root.querySelector('#addRuleButton');
+                var cloudApiKeyInput = root.querySelector('#GoveeCloudApiKey');
+                var cloudStatus = root.querySelector('#cloudStatus');
+                var refreshCloudButton = root.querySelector('#refreshCloudButton');
 
                 var users = [];
                 var availableDevices = [];
+                var cloudDevices = [];
                 var jellyfinDevices = [];
                 var ruleCounter = 0;
+                var loadedCloudApiKey = '';
+                var cloudDevicesRefreshId = 0;
+                var cloudScenesByDevice = {};
+                var cloudSceneRequests = {};
+                var CLOUD_DEVICE_PREFIX = 'cloud:';
 
                 function createElement(tagName, className, text) {
                     var node = document.createElement(tagName);
@@ -801,6 +975,194 @@
                     return device.ip + ' · ' + name;
                 }
 
+                function isCloudDeviceValue(value) {
+                    return typeof value === 'string' && value.indexOf(CLOUD_DEVICE_PREFIX) === 0;
+                }
+
+                function toCloudDeviceValue(deviceId) {
+                    return CLOUD_DEVICE_PREFIX + String(deviceId || '');
+                }
+
+                function cloudDeviceIdFromValue(value) {
+                    return isCloudDeviceValue(value)
+                        ? value.substring(CLOUD_DEVICE_PREFIX.length)
+                        : '';
+                }
+
+                function isCloudMapping(mapping) {
+                    if (!mapping) {
+                        return false;
+                    }
+
+                    return String(mapping.ConnectionType || '').toLowerCase() === 'cloud'
+                        || (!!mapping.CloudDeviceId && !mapping.DeviceIp);
+                }
+
+                function normalizeCloudRestoreMode(value) {
+                    var mode = String(value || '').toLowerCase();
+
+                    if (mode === 'on' || mode === 'off' || mode === 'none') {
+                        return mode;
+                    }
+
+                    return 'previous';
+                }
+
+                function findCloudDevice(deviceId) {
+                    var wanted = String(deviceId || '').toLowerCase();
+
+                    for (var i = 0; i < cloudDevices.length; i++) {
+                        if (String(cloudDevices[i].deviceId || '').toLowerCase() === wanted) {
+                            return cloudDevices[i];
+                        }
+                    }
+
+                    return null;
+                }
+
+                function cloudActionFlags(action) {
+                    var normalized = normalizeActionValue(action);
+
+                    return {
+                        supportsMainLight: normalized === 'cloudmainoff' || normalized === 'cloudmainon',
+                        supportsBackgroundLight: normalized === 'cloudbackgroundoff' || normalized === 'cloudbackgroundon',
+                        supportsFan: normalized === 'cloudfanoff' || normalized === 'cloudfanon',
+                        supportsScenes: normalized === 'cloudscene'
+                    };
+                }
+
+                function getSelectedDevice(row) {
+                    var select = row.querySelector('[data-role="device"]');
+
+                    if (!select || !select.value) {
+                        return { kind: 'none', value: '', device: null };
+                    }
+
+                    if (isCloudDeviceValue(select.value)) {
+                        var id = cloudDeviceIdFromValue(select.value);
+                        var device = findCloudDevice(id);
+
+                        if (!device) {
+                            var flags = cloudActionFlags(row.dataset.cloudActionHint || '');
+                            device = {
+                                deviceId: id,
+                                sku: row.dataset.cloudSku || '',
+                                name: row.dataset.cloudDeviceName || row.dataset.cloudSku || t('common.goveeDevice'),
+                                supportsMainLight: flags.supportsMainLight,
+                                supportsBackgroundLight: flags.supportsBackgroundLight,
+                                supportsFan: flags.supportsFan,
+                                supportsScenes: flags.supportsScenes,
+                                saved: true
+                            };
+                        }
+
+                        return { kind: 'cloud', value: select.value, device: device };
+                    }
+
+                    return { kind: 'lan', value: select.value, device: null };
+                }
+
+                function getSelectedCloudDevice(row) {
+                    var selected = getSelectedDevice(row);
+                    return selected && selected.kind === 'cloud' ? selected.device : null;
+                }
+
+                function formatCloudDevice(device, saved) {
+                    var name = String(device.name || device.sku || t('common.goveeDevice')).trim();
+                    var sku = String(device.sku || '').trim();
+                    var parts = [];
+
+                    if (name) {
+                        parts.push(name);
+                    }
+
+                    if (sku && sku.toLowerCase() !== name.toLowerCase()) {
+                        parts.push(sku);
+                    }
+
+                    parts.push(t('device.cloudGroup'));
+
+                    var label = parts.join(' · ');
+                    return saved ? label + ' ' + t('device.cloudSavedSuffix') : label;
+                }
+
+                function normalizeCloudDevices(list) {
+                    var normalized = [];
+
+                    (list || []).forEach(function (device) {
+                        if (!device) {
+                            return;
+                        }
+
+                        var deviceId = String(device.deviceId || '').trim();
+                        var sku = String(device.sku || '').trim();
+
+                        if (!deviceId || !sku) {
+                            return;
+                        }
+
+                        normalized.push({
+                            deviceId: deviceId,
+                            sku: sku,
+                            name: String(device.name || sku).trim(),
+                            supportsMainLight: !!device.supportsMainLight,
+                            supportsBackgroundLight: !!device.supportsBackgroundLight,
+                            supportsFan: !!device.supportsFan,
+                            supportsScenes: !!device.supportsScenes
+                        });
+                    });
+
+                    normalized.sort(function (a, b) {
+                        var byName = a.name.localeCompare(b.name, getLanguage());
+                        return byName !== 0 ? byName : a.sku.localeCompare(b.sku, getLanguage());
+                    });
+
+                    return normalized;
+                }
+
+                function isCloudAction(value) {
+                    return String(value || '').indexOf('cloud') === 0;
+                }
+
+                function isCloudPowerAction(value) {
+                    var action = normalizeActionValue(value);
+                    return action !== '' && action !== 'cloudscene' && isCloudAction(action);
+                }
+
+                function syncSelectedDeviceDataset(row) {
+                    var select = row.querySelector('[data-role="device"]');
+
+                    if (!select) {
+                        return;
+                    }
+
+                    if (isCloudDeviceValue(select.value)) {
+                        var cloudDevice = findCloudDevice(cloudDeviceIdFromValue(select.value));
+                        row.dataset.deviceName = '';
+
+                        if (cloudDevice) {
+                            row.dataset.cloudDeviceId = cloudDevice.deviceId;
+                            row.dataset.cloudSku = cloudDevice.sku;
+                            row.dataset.cloudDeviceName = cloudDevice.name;
+                        }
+
+                        return;
+                    }
+
+                    row.dataset.cloudDeviceId = '';
+                    row.dataset.cloudSku = '';
+                    row.dataset.cloudDeviceName = '';
+
+                    if (select.value && select.value !== '__manual__') {
+                        var lanDevice = findDevice(select.value);
+                        row.dataset.deviceName = lanDevice && lanDevice.sku
+                            ? lanDevice.sku
+                            : (row.dataset.deviceName || '');
+                    } else if (select.value === '__manual__') {
+                        row.dataset.deviceName = '';
+                    }
+                }
+
                 function ipSortValue(ip) {
                     var parts = String(ip || '').split('.');
                     var value = 0;
@@ -835,31 +1197,72 @@
                     Array.prototype.forEach.call(rows, refreshDeviceOptions);
                 }
 
-                function populateDeviceSelect(select, selectedIp, fallbackName) {
+                function hasSelectOption(select, value) {
+                    for (var i = 0; i < select.options.length; i++) {
+                        if (select.options[i].value === value) {
+                            return true;
+                        }
+                    }
+
+                    return false;
+                }
+
+                function populateDeviceSelect(select, selectedValue, row) {
                     select.innerHTML = '';
                     addOption(select, '', t('device.choose'));
 
-                    var foundSelected = false;
+                    var lanGroup = document.createElement('optgroup');
+                    lanGroup.label = t('device.lanGroup');
+                    var foundLan = false;
 
                     availableDevices.forEach(function (device) {
-                        addOption(select, device.ip, formatDevice(device));
+                        addOption(lanGroup, device.ip, formatDevice(device));
 
-                        if (selectedIp && sameIp(device.ip, selectedIp)) {
-                            foundSelected = true;
+                        if (selectedValue && !isCloudDeviceValue(selectedValue) && sameIp(device.ip, selectedValue)) {
+                            foundLan = true;
                         }
                     });
 
-                    if (selectedIp && !foundSelected) {
-                        addOption(select, selectedIp, selectedIp + ' · ' + (fallbackName || t('common.savedDevice')));
+                    if (selectedValue
+                        && selectedValue !== '__manual__'
+                        && !isCloudDeviceValue(selectedValue)
+                        && !foundLan) {
+                        var fallbackName = row ? (row.dataset.deviceName || '') : '';
+                        addOption(lanGroup, selectedValue, selectedValue + ' · ' + (fallbackName || t('common.savedDevice')));
+                    }
+
+                    if (lanGroup.children.length > 0) {
+                        select.appendChild(lanGroup);
+                    }
+
+                    var cloudGroup = document.createElement('optgroup');
+                    cloudGroup.label = t('device.cloudGroup');
+                    var foundCloud = false;
+                    var selectedCloudId = cloudDeviceIdFromValue(selectedValue);
+
+                    cloudDevices.forEach(function (device) {
+                        addOption(cloudGroup, toCloudDeviceValue(device.deviceId), formatCloudDevice(device, false));
+
+                        if (selectedCloudId
+                            && String(device.deviceId).toLowerCase() === selectedCloudId.toLowerCase()) {
+                            foundCloud = true;
+                        }
+                    });
+
+                    if (isCloudDeviceValue(selectedValue) && !foundCloud) {
+                        addOption(cloudGroup, selectedValue, formatCloudDevice({
+                            deviceId: selectedCloudId,
+                            sku: row ? (row.dataset.cloudSku || '') : '',
+                            name: row ? (row.dataset.cloudDeviceName || '') : ''
+                        }, true));
+                    }
+
+                    if (cloudGroup.children.length > 0) {
+                        select.appendChild(cloudGroup);
                     }
 
                     addOption(select, '__manual__', t('device.manualOption'));
-
-                    if (selectedIp) {
-                        select.value = selectedIp;
-                    } else {
-                        select.value = '';
-                    }
+                    select.value = selectedValue || '';
                 }
 
                 function toggleManualField(row) {
@@ -875,16 +1278,25 @@
 
                 function refreshDeviceOptions(row) {
                     var select = row.querySelector('[data-role="device"]');
-                    var wasManual = select.value === '__manual__';
-                    var selectedIp = wasManual ? '' : select.value;
 
-                    populateDeviceSelect(select, selectedIp, row.dataset.deviceName || '');
+                    if (!select) {
+                        return;
+                    }
+
+                    var wasManual = select.value === '__manual__';
+                    var selectedValue = wasManual ? '' : select.value;
+                    var actionSelect = row.querySelector('[data-role="action"]');
+                    var preferredAction = actionSelect ? actionSelect.value : '';
+
+                    populateDeviceSelect(select, selectedValue, row);
 
                     if (wasManual) {
                         select.value = '__manual__';
                     }
 
+                    syncSelectedDeviceDataset(row);
                     toggleManualField(row);
+                    populateActionSelect(row, preferredAction);
                     updateAdvancedFields(row, false);
                 }
 
@@ -908,13 +1320,15 @@
                 }
 
                 function normalizeActionValue(value) {
-                    var action = String(value || 'dim').toLowerCase();
+                    var action = String(value || '').trim().toLowerCase();
+                    var validActions = [
+                        'dim', 'color', 'scene', 'off',
+                        'cloudmainoff', 'cloudmainon',
+                        'cloudbackgroundoff', 'cloudbackgroundon',
+                        'cloudfanoff', 'cloudfanon', 'cloudscene'
+                    ];
 
-                    if (action === 'color' || action === 'scene' || action === 'off') {
-                        return action;
-                    }
-
-                    return 'dim';
+                    return validActions.indexOf(action) >= 0 ? action : '';
                 }
 
                 function normalizeColorValue(value) {
@@ -983,6 +1397,308 @@
                     select.value = current;
                 }
 
+                function hasDeviceCloudActions(device) {
+                    return !!(device && (
+                        device.supportsMainLight
+                        || device.supportsBackgroundLight
+                        || device.supportsFan
+                        || device.supportsScenes));
+                }
+
+                function populateActionSelect(row, preferredAction) {
+                    var select = row.querySelector('[data-role="action"]');
+
+                    if (!select) {
+                        return;
+                    }
+
+                    var selected = getSelectedDevice(row);
+                    var isCloud = selected && selected.kind === 'cloud';
+                    var device = isCloud ? selected.device : null;
+                    var previous = normalizeActionValue(preferredAction || select.value || '');
+
+                    select.innerHTML = '';
+                    select.disabled = false;
+
+                    if (isCloud) {
+                        if (!hasDeviceCloudActions(device)) {
+                            addOption(select, '', t('cloud.actionNoActions'));
+                            select.disabled = true;
+                            row.dataset.cloudActionHint = '';
+                            return;
+                        }
+
+                        addOption(select, '', t('rule.actionPlaceholder'));
+
+                        if (device.supportsScenes) {
+                            addOption(select, 'cloudscene', t('rule.actionCloudScene'));
+                        }
+
+                        if (device.supportsMainLight) {
+                            addOption(select, 'cloudmainoff', t('rule.actionCloudMainOff'));
+                            addOption(select, 'cloudmainon', t('rule.actionCloudMainOn'));
+                        }
+
+                        if (device.supportsBackgroundLight) {
+                            addOption(select, 'cloudbackgroundoff', t('rule.actionCloudBackgroundOff'));
+                            addOption(select, 'cloudbackgroundon', t('rule.actionCloudBackgroundOn'));
+                        }
+
+                        if (device.supportsFan) {
+                            addOption(select, 'cloudfanoff', t('rule.actionCloudFanOff'));
+                            addOption(select, 'cloudfanon', t('rule.actionCloudFanOn'));
+                        }
+
+                        var chosenCloud = previous && isCloudAction(previous) && hasSelectOption(select, previous)
+                            ? previous
+                            : '';
+                        select.value = chosenCloud;
+                        row.dataset.cloudActionHint = chosenCloud;
+                        return;
+                    }
+
+                    addOption(select, 'dim', t('rule.actionDim'));
+                    addOption(select, 'color', t('rule.actionColor'));
+                    addOption(select, 'scene', t('rule.actionScene'));
+                    addOption(select, 'off', t('rule.actionOff'));
+                    select.value = previous && !isCloudAction(previous) && hasSelectOption(select, previous)
+                        ? previous
+                        : 'dim';
+                    row.dataset.cloudActionHint = '';
+                }
+
+                function normalizeCloudScene(scene) {
+                    if (!scene) {
+                        return null;
+                    }
+
+                    var type = String(scene.type || '').trim();
+                    var instance = String(scene.instance || '').trim();
+                    var valueJson = String(scene.valueJson || '').trim();
+
+                    if (!type || !instance || !valueJson) {
+                        return null;
+                    }
+
+                    return {
+                        key: String(scene.key || (type + '|' + instance + '|' + valueJson)),
+                        name: String(scene.name || 'Scene').trim() || 'Scene',
+                        type: type,
+                        instance: instance,
+                        valueJson: valueJson,
+                        source: String(scene.source || '')
+                    };
+                }
+
+                function currentCloudSceneKey(row) {
+                    var type = row.dataset.cloudSceneType || '';
+                    var instance = row.dataset.cloudSceneInstance || '';
+                    var value = row.dataset.cloudSceneValue || '';
+                    return type && instance && value ? type + '|' + instance + '|' + value : '';
+                }
+
+                function findCloudScene(deviceId, key) {
+                    var scenes = cloudScenesByDevice[deviceId] || [];
+
+                    for (var i = 0; i < scenes.length; i++) {
+                        if (scenes[i].key === key) {
+                            return scenes[i];
+                        }
+                    }
+
+                    return null;
+                }
+
+                function setCloudSceneStatus(row, text) {
+                    var status = row.querySelector('[data-role="cloudSceneStatus"]');
+
+                    if (status) {
+                        status.textContent = text || '';
+                    }
+                }
+
+                function clearCloudSceneSelection(row) {
+                    row.dataset.cloudSceneType = '';
+                    row.dataset.cloudSceneInstance = '';
+                    row.dataset.cloudSceneValue = '';
+                    row.dataset.cloudSceneName = '';
+
+                    var select = row.querySelector('[data-role="cloudScene"]');
+
+                    if (select) {
+                        select.value = '';
+                    }
+
+                    setCloudSceneStatus(row, '');
+                }
+
+                function applyCloudSceneOption(row, key) {
+                    if (!key) {
+                        clearCloudSceneSelection(row);
+                        return;
+                    }
+
+                    var device = getSelectedCloudDevice(row);
+                    var scene = device ? findCloudScene(device.deviceId, key) : null;
+
+                    if (scene) {
+                        row.dataset.cloudSceneType = scene.type;
+                        row.dataset.cloudSceneInstance = scene.instance;
+                        row.dataset.cloudSceneValue = scene.valueJson;
+                        row.dataset.cloudSceneName = scene.name;
+                    } else if (key === currentCloudSceneKey(row)) {
+                        row.dataset.cloudSceneType = row.dataset.cloudSceneType || '';
+                    }
+                }
+
+                function requestCloudScenes(device) {
+                    if (cloudScenesByDevice[device.deviceId]) {
+                        return Promise.resolve({ scenes: cloudScenesByDevice[device.deviceId] });
+                    }
+
+                    if (cloudSceneRequests[device.deviceId]) {
+                        return cloudSceneRequests[device.deviceId];
+                    }
+
+                    var request = ApiClient.ajax({
+                        type: 'POST',
+                        url: ApiClient.getUrl('Plugins/GoveeLights/Cloud/Scenes'),
+                        data: JSON.stringify({
+                            deviceId: device.deviceId,
+                            sku: device.sku
+                        }),
+                        contentType: 'application/json',
+                        dataType: 'json'
+                    }).then(function (result) {
+                        delete cloudSceneRequests[device.deviceId];
+
+                        if (result && result.error) {
+                            return { error: result };
+                        }
+
+                        var scenes = (result && result.scenes ? result.scenes : [])
+                            .map(normalizeCloudScene)
+                            .filter(function (scene) {
+                                return !!scene;
+                            });
+                        cloudScenesByDevice[device.deviceId] = scenes;
+                        return { scenes: scenes };
+                    }).catch(function () {
+                        delete cloudSceneRequests[device.deviceId];
+                        return { error: {} };
+                    });
+
+                    cloudSceneRequests[device.deviceId] = request;
+                    return request;
+                }
+
+                function renderCloudSceneSelect(row, scenes, errorResult) {
+                    var select = row.querySelector('[data-role="cloudScene"]');
+
+                    if (!select) {
+                        return;
+                    }
+
+                    var savedKey = currentCloudSceneKey(row);
+                    var savedName = row.dataset.cloudSceneName || t('rule.actionCloudScene');
+                    select.innerHTML = '';
+
+                    if (errorResult) {
+                        if (savedKey) {
+                            addOption(select, savedKey, savedName + ' ' + t('cloud.sceneSavedSuffix'));
+                            select.disabled = false;
+                            select.value = savedKey;
+                        } else {
+                            addOption(select, '', t('cloud.sceneNone'));
+                            select.disabled = true;
+                        }
+
+                        setCloudSceneStatus(row, translateApiError(errorResult, 'cloud.sceneLoadFailed'));
+                        return;
+                    }
+
+                    var list = scenes || [];
+
+                    if (list.length === 0 && !savedKey) {
+                        addOption(select, '', t('cloud.sceneNone'));
+                        select.disabled = true;
+                        select.value = '';
+                        setCloudSceneStatus(row, '');
+                        return;
+                    }
+
+                    addOption(select, '', t('cloud.sceneChoose'));
+                    var foundSaved = false;
+
+                    list.forEach(function (scene) {
+                        addOption(select, scene.key, scene.name);
+
+                        if (savedKey && scene.key === savedKey) {
+                            foundSaved = true;
+                        }
+                    });
+
+                    if (savedKey && !foundSaved) {
+                        addOption(select, savedKey, savedName + ' ' + t('cloud.sceneSavedSuffix'));
+                    }
+
+                    select.disabled = false;
+                    select.value = savedKey;
+                    setCloudSceneStatus(row, '');
+                }
+
+                function populateCloudSceneSelect(row) {
+                    var select = row.querySelector('[data-role="cloudScene"]');
+
+                    if (!select) {
+                        return;
+                    }
+
+                    var device = getSelectedCloudDevice(row);
+
+                    if (!device) {
+                        select.innerHTML = '';
+                        addOption(select, '', t('cloud.sceneChoose'));
+                        select.disabled = true;
+                        setCloudSceneStatus(row, '');
+                        return;
+                    }
+
+                    if (cloudScenesByDevice[device.deviceId]) {
+                        renderCloudSceneSelect(row, cloudScenesByDevice[device.deviceId], null);
+                        return;
+                    }
+
+                    var requestId = String(parseInt(row.dataset.cloudSceneRequestId || '0', 10) + 1);
+                    row.dataset.cloudSceneRequestId = requestId;
+                    select.innerHTML = '';
+                    addOption(select, '', t('cloud.sceneLoading'));
+                    select.disabled = true;
+                    setCloudSceneStatus(row, t('cloud.sceneLoading'));
+
+                    requestCloudScenes(device).then(function (result) {
+                        if (row.dataset.cloudSceneRequestId !== requestId) {
+                            return;
+                        }
+
+                        var currentDevice = getSelectedCloudDevice(row);
+                        var actionSelect = row.querySelector('[data-role="action"]');
+
+                        if (!currentDevice
+                            || currentDevice.deviceId !== device.deviceId
+                            || !actionSelect
+                            || actionSelect.value !== 'cloudscene') {
+                            return;
+                        }
+
+                        if (result.error) {
+                            renderCloudSceneSelect(row, [], result.error);
+                        } else {
+                            renderCloudSceneSelect(row, result.scenes || [], null);
+                        }
+                    });
+                }
+
                 function updateAdvancedFields(row, openDetails) {
                     var actionSelect = row.querySelector('[data-role="action"]');
 
@@ -991,30 +1707,61 @@
                     }
 
                     var action = normalizeActionValue(actionSelect.value);
+                    var selected = getSelectedDevice(row);
+                    var isCloud = selected && selected.kind === 'cloud';
                     var colorField = row.querySelector('[data-role="colorField"]');
                     var sceneField = row.querySelector('[data-role="sceneField"]');
                     var dimField = row.querySelector('[data-role="dimField"]');
+                    var restoreField = row.querySelector('[data-role="restoreField"]');
                     var offWarning = row.querySelector('[data-role="offWarning"]');
                     var advanced = row.querySelector('[data-role="advanced"]');
+                    var actionDescription = row.querySelector('[data-role="actionDescription"]');
+                    var cloudActionDescription = row.querySelector('[data-role="cloudActionDescription"]');
+                    var cloudSceneField = row.querySelector('[data-role="cloudSceneField"]');
+                    var cloudRestoreField = row.querySelector('[data-role="cloudRestoreField"]');
 
                     if (colorField) {
-                        colorField.style.display = action === 'color' ? '' : 'none';
+                        colorField.style.display = !isCloud && action === 'color' ? '' : 'none';
                     }
 
                     if (sceneField) {
-                        sceneField.style.display = action === 'scene' ? '' : 'none';
+                        sceneField.style.display = !isCloud && action === 'scene' ? '' : 'none';
                     }
 
                     if (dimField) {
-                        dimField.style.display = action === 'dim' || action === 'color' ? '' : 'none';
+                        dimField.style.display = !isCloud && (action === 'dim' || action === 'color') ? '' : 'none';
+                    }
+
+                    if (restoreField) {
+                        restoreField.style.display = !isCloud || action === 'cloudscene' ? '' : 'none';
                     }
 
                     if (offWarning) {
-                        offWarning.style.display = action === 'off' ? '' : 'none';
+                        offWarning.style.display = !isCloud && action === 'off' ? '' : 'none';
                     }
 
-                    if (action === 'scene') {
+                    if (actionDescription) {
+                        actionDescription.style.display = isCloud ? 'none' : '';
+                    }
+
+                    if (cloudActionDescription) {
+                        cloudActionDescription.style.display = isCloud ? '' : 'none';
+                    }
+
+                    if (cloudSceneField) {
+                        cloudSceneField.style.display = isCloud && action === 'cloudscene' ? '' : 'none';
+                    }
+
+                    if (cloudRestoreField) {
+                        cloudRestoreField.style.display = isCloud && isCloudPowerAction(action) ? '' : 'none';
+                    }
+
+                    if (!isCloud && action === 'scene') {
                         populateSceneSelect(row);
+                    }
+
+                    if (isCloud && action === 'cloudscene') {
+                        populateCloudSceneSelect(row);
                     }
 
                     if (openDetails && advanced) {
@@ -1023,6 +1770,58 @@
                 }
 
                 function testDevice(row, button) {
+                    var selected = getSelectedDevice(row);
+
+                    if (selected && selected.kind === 'cloud') {
+                        var cloudDevice = selected.device;
+
+                        if (!cloudDevice || !cloudDevice.deviceId || !cloudDevice.sku) {
+                            setTestStatus(row, t('api.invalid_device'));
+                            return;
+                        }
+
+                        button.disabled = true;
+                        setTestStatus(row, t('test.cloudChecking'));
+
+                        ApiClient.ajax({
+                            type: 'POST',
+                            url: ApiClient.getUrl('Plugins/GoveeLights/Cloud/Test'),
+                            data: JSON.stringify({
+                                deviceId: cloudDevice.deviceId,
+                                sku: cloudDevice.sku
+                            }),
+                            contentType: 'application/json',
+                            dataType: 'json'
+                        }).then(function (result) {
+                            if (result && result.error) {
+                                setTestStatus(row, translateApiError(result, 'test.failed'));
+                                return;
+                            }
+
+                            if (result && result.online === false) {
+                                setTestStatus(row, t('test.cloudOffline'));
+                                return;
+                            }
+
+                            if (result && result.powerOn === true) {
+                                if (typeof result.brightness === 'number') {
+                                    setTestStatus(row, t('test.cloudOn', { brightness: result.brightness }));
+                                } else {
+                                    setTestStatus(row, t('test.cloudConnected'));
+                                }
+                            } else if (result && result.powerOn === false) {
+                                setTestStatus(row, t('test.cloudOff'));
+                            } else {
+                                setTestStatus(row, t('test.cloudConnected'));
+                            }
+                        }).catch(function () {
+                            setTestStatus(row, t('test.failed'));
+                        }).then(function () {
+                            button.disabled = false;
+                        });
+                        return;
+                    }
+
                     var ip = getRuleIp(row);
 
                     if (!isValidIpv4(ip)) {
@@ -1057,6 +1856,7 @@
 
                 function addRule(mapping) {
                     mapping = mapping || {};
+                    var cloudMapping = isCloudMapping(mapping);
                     ruleCounter++;
 
                     var index = ruleCounter;
@@ -1064,6 +1864,14 @@
                     row.dataset.deviceName = mapping.DeviceName || '';
                     row.dataset.jellyfinDeviceName = mapping.JellyfinDeviceName || '';
                     row.dataset.jellyfinAppName = mapping.JellyfinAppName || '';
+                    row.dataset.cloudDeviceId = mapping.CloudDeviceId || '';
+                    row.dataset.cloudSku = mapping.CloudSku || '';
+                    row.dataset.cloudDeviceName = mapping.CloudDeviceName || '';
+                    row.dataset.cloudActionHint = cloudMapping ? normalizeActionValue(mapping.Action) : '';
+                    row.dataset.cloudSceneType = mapping.CloudSceneType || '';
+                    row.dataset.cloudSceneInstance = mapping.CloudSceneInstance || '';
+                    row.dataset.cloudSceneValue = mapping.CloudSceneValue || '';
+                    row.dataset.cloudSceneName = mapping.CloudSceneName || '';
 
                     var header = createElement('div', 'goveeRuleHeader');
                     var title = createElement('span', 'goveeRuleTitle', t('rule.title'));
@@ -1094,7 +1902,10 @@
                     var deviceSelect = createEmbySelect('govee-device-' + index);
                     deviceSelect.setAttribute('data-role', 'device');
                     deviceLabel.htmlFor = deviceSelect.id;
-                    populateDeviceSelect(deviceSelect, mapping.DeviceIp || '', mapping.DeviceName || '');
+                    var initialDeviceValue = cloudMapping && mapping.CloudDeviceId
+                        ? toCloudDeviceValue(mapping.CloudDeviceId)
+                        : (mapping.DeviceIp || '');
+                    populateDeviceSelect(deviceSelect, initialDeviceValue, row);
                     deviceField.appendChild(deviceLabel);
                     deviceField.appendChild(deviceSelect);
 
@@ -1153,11 +1964,6 @@
                     var actionLabel = createElement('label', null, t('rule.actionLabel'));
                     var actionSelect = createEmbySelect('govee-action-' + index);
                     actionSelect.setAttribute('data-role', 'action');
-                    addOption(actionSelect, 'dim', t('rule.actionDim'));
-                    addOption(actionSelect, 'color', t('rule.actionColor'));
-                    addOption(actionSelect, 'scene', t('rule.actionScene'));
-                    addOption(actionSelect, 'off', t('rule.actionOff'));
-                    actionSelect.value = normalizeActionValue(mapping.Action);
                     actionLabel.htmlFor = actionSelect.id;
                     actionField.appendChild(actionLabel);
                     actionField.appendChild(actionSelect);
@@ -1195,10 +2001,53 @@
                     sceneField.appendChild(createElement('div', 'fieldDescription', t('rule.sceneDescription')));
                     advancedContent.appendChild(sceneField);
 
-                    advancedContent.appendChild(createElement(
+                    var cloudSceneField = createElement('div', 'goveeField');
+                    cloudSceneField.setAttribute('data-role', 'cloudSceneField');
+                    var cloudSceneLabel = createElement('label', null, t('cloud.sceneLabel'));
+                    var cloudSceneSelect = createEmbySelect('govee-cloud-scene-' + index);
+                    cloudSceneSelect.setAttribute('data-role', 'cloudScene');
+                    cloudSceneLabel.htmlFor = cloudSceneSelect.id;
+                    cloudSceneField.appendChild(cloudSceneLabel);
+                    cloudSceneField.appendChild(cloudSceneSelect);
+                    cloudSceneField.appendChild(createElement('div', 'fieldDescription', t('cloud.sceneDescription')));
+                    var cloudSceneStatus = createElement('div', 'goveeTestStatus');
+                    cloudSceneStatus.setAttribute('data-role', 'cloudSceneStatus');
+                    cloudSceneStatus.setAttribute('aria-live', 'polite');
+                    cloudSceneField.appendChild(cloudSceneStatus);
+                    cloudSceneField.style.display = 'none';
+                    advancedContent.appendChild(cloudSceneField);
+
+                    var cloudRestoreField = createElement('div', 'goveeField');
+                    cloudRestoreField.setAttribute('data-role', 'cloudRestoreField');
+                    var cloudRestoreLabel = createElement('label', null, t('cloud.restoreLabel'));
+                    var cloudRestoreSelect = createEmbySelect('govee-cloud-restore-' + index);
+                    cloudRestoreSelect.setAttribute('data-role', 'cloudRestore');
+                    addOption(cloudRestoreSelect, 'previous', t('cloud.restorePrevious'));
+                    addOption(cloudRestoreSelect, 'on', t('cloud.restoreOn'));
+                    addOption(cloudRestoreSelect, 'off', t('cloud.restoreOff'));
+                    addOption(cloudRestoreSelect, 'none', t('cloud.restoreNone'));
+                    cloudRestoreSelect.value = normalizeCloudRestoreMode(mapping.CloudRestoreMode);
+                    cloudRestoreLabel.htmlFor = cloudRestoreSelect.id;
+                    cloudRestoreField.appendChild(cloudRestoreLabel);
+                    cloudRestoreField.appendChild(cloudRestoreSelect);
+                    cloudRestoreField.appendChild(createElement('div', 'fieldDescription', t('cloud.restoreDescription')));
+                    cloudRestoreField.style.display = 'none';
+                    advancedContent.appendChild(cloudRestoreField);
+
+                    var actionDescription = createElement(
                         'div',
                         'fieldDescription goveeSpanAll',
-                        t('rule.actionDescription')));
+                        t('rule.actionDescription'));
+                    actionDescription.setAttribute('data-role', 'actionDescription');
+                    advancedContent.appendChild(actionDescription);
+
+                    var cloudActionDescription = createElement(
+                        'div',
+                        'fieldDescription goveeSpanAll',
+                        t('cloud.actionDescription'));
+                    cloudActionDescription.setAttribute('data-role', 'cloudActionDescription');
+                    cloudActionDescription.style.display = 'none';
+                    advancedContent.appendChild(cloudActionDescription);
 
                     var offWarning = createElement(
                         'div',
@@ -1229,6 +2078,7 @@
                     numbers.appendChild(dimField);
 
                     var restoreField = createElement('div', 'goveeField');
+                    restoreField.setAttribute('data-role', 'restoreField');
                     var restoreLabel = createElement('label', null, t('rule.restoreLabel'));
                     var restoreInput = createEmbyInput('govee-restore-' + index, 'number');
                     restoreInput.setAttribute('data-role', 'restore');
@@ -1258,14 +2108,43 @@
                     }
 
                     deviceSelect.addEventListener('change', function () {
-                        row.dataset.deviceName = '';
+                        var previousAction = actionSelect.value;
+                        var selectedValue = deviceSelect.value;
                         row.dataset.sceneCode = '';
                         var sceneSelect = row.querySelector('[data-role="scene"]');
                         if (sceneSelect) {
                             sceneSelect.value = '';
                         }
+                        clearCloudSceneSelection(row);
+                        row.dataset.cloudSceneRequestId = '';
+
+                        if (isCloudDeviceValue(selectedValue)) {
+                            var cloudDevice = findCloudDevice(cloudDeviceIdFromValue(selectedValue));
+                            row.dataset.deviceName = '';
+                            row.dataset.cloudDeviceId = cloudDeviceIdFromValue(selectedValue);
+                            row.dataset.cloudSku = cloudDevice ? cloudDevice.sku : (row.dataset.cloudSku || '');
+                            row.dataset.cloudDeviceName = cloudDevice ? cloudDevice.name : (row.dataset.cloudDeviceName || '');
+                        } else {
+                            row.dataset.cloudDeviceId = '';
+                            row.dataset.cloudSku = '';
+                            row.dataset.cloudDeviceName = '';
+
+                            if (selectedValue && selectedValue !== '__manual__') {
+                                var lanDevice = findDevice(selectedValue);
+                                row.dataset.deviceName = lanDevice && lanDevice.sku
+                                    ? lanDevice.sku
+                                    : (row.dataset.deviceName || '');
+                            } else {
+                                row.dataset.deviceName = '';
+                            }
+                        }
+
                         toggleManualField(row);
-                        updateAdvancedFields(row, false);
+                        populateActionSelect(row, previousAction);
+                        updateAdvancedFields(
+                            row,
+                            isCloudDeviceValue(selectedValue)
+                            && normalizeActionValue(actionSelect.value) === '');
                         setTestStatus(row, '');
                     });
 
@@ -1276,7 +2155,14 @@
                     });
 
                     actionSelect.addEventListener('change', function () {
-                        updateAdvancedFields(row, normalizeActionValue(actionSelect.value) !== 'dim');
+                        if (isCloudAction(actionSelect.value)) {
+                            row.dataset.cloudActionHint = actionSelect.value;
+                        }
+
+                        updateAdvancedFields(
+                            row,
+                            actionSelect.value !== ''
+                            && actionSelect.value !== 'dim');
                     });
 
                     colorInput.addEventListener('input', function () {
@@ -1285,6 +2171,10 @@
 
                     sceneSelect.addEventListener('change', function () {
                         row.dataset.sceneCode = sceneSelect.value || '';
+                    });
+
+                    cloudSceneSelect.addEventListener('change', function () {
+                        applyCloudSceneOption(row, cloudSceneSelect.value);
                     });
 
                     testButton.addEventListener('click', function () {
@@ -1297,8 +2187,12 @@
                     });
 
                     mappingList.appendChild(row);
+                    populateActionSelect(row, normalizeActionValue(mapping.Action));
                     toggleManualField(row);
-                    updateAdvancedFields(row, actionSelect.value !== 'dim');
+                    updateAdvancedFields(
+                        row,
+                        actionSelect.value !== ''
+                        && actionSelect.value !== 'dim');
                     renumberRules();
                 }
 
@@ -1360,6 +2254,90 @@
                     });
                 }
 
+                function setCloudStatus(text) {
+                    if (cloudStatus) {
+                        cloudStatus.textContent = text || '';
+                    }
+                }
+
+                function clearCloudSceneCache() {
+                    cloudScenesByDevice = {};
+                    cloudSceneRequests = {};
+                }
+
+                function refreshAllRuleDeviceOptions() {
+                    Array.prototype.forEach.call(
+                        mappingList.querySelectorAll('.goveeRule'),
+                        function (row) {
+                            refreshDeviceOptions(row);
+                        });
+                }
+
+                function refreshCloudDevices(forceRefresh, refreshRows) {
+                    if (!refreshCloudButton || refreshCloudButton.disabled) {
+                        return Promise.resolve(false);
+                    }
+
+                    var inputKey = cloudApiKeyInput ? cloudApiKeyInput.value.trim() : '';
+
+                    if (forceRefresh && inputKey !== loadedCloudApiKey) {
+                        setCloudStatus(t('cloud.needSave'));
+                        return Promise.resolve(false);
+                    }
+
+                    var requestId = ++cloudDevicesRefreshId;
+                    refreshCloudButton.disabled = true;
+                    setButtonLabel(refreshCloudButton, t('cloud.refreshing'));
+                    setCloudStatus(t('cloud.devicesLoading'));
+
+                    var url = ApiClient.getUrl('Plugins/GoveeLights/Cloud/Devices')
+                        + (forceRefresh ? '?refresh=true' : '');
+
+                    return ApiClient.ajax({
+                        type: 'POST',
+                        url: url,
+                        dataType: 'json'
+                    }).then(function (result) {
+                        if (requestId !== cloudDevicesRefreshId) {
+                            return false;
+                        }
+
+                        if (result && result.error) {
+                            cloudDevices = [];
+                            clearCloudSceneCache();
+                            setCloudStatus(translateApiError(result, 'cloud.loadFailed'));
+                            return false;
+                        }
+
+                        cloudDevices = normalizeCloudDevices(result && result.devices ? result.devices : []);
+                        clearCloudSceneCache();
+                        setCloudStatus(cloudDevices.length === 1
+                            ? t('cloud.devicesFoundOne')
+                            : t('cloud.devicesFound', { count: cloudDevices.length }));
+                        return true;
+                    }).catch(function () {
+                        if (requestId !== cloudDevicesRefreshId) {
+                            return false;
+                        }
+
+                        cloudDevices = [];
+                        clearCloudSceneCache();
+                        setCloudStatus(t('cloud.loadFailed'));
+                        return false;
+                    }).then(function (success) {
+                        if (requestId === cloudDevicesRefreshId) {
+                            refreshCloudButton.disabled = false;
+                            setButtonLabel(refreshCloudButton, t('cloud.refresh'));
+
+                            if (refreshRows) {
+                                refreshAllRuleDeviceOptions();
+                            }
+                        }
+
+                        return success;
+                    });
+                }
+
                 function applyConfig(config) {
                     config = config || {};
 
@@ -1369,6 +2347,12 @@
                     root.querySelector('#OnlyWhenLightIsOn').checked = config.OnlyWhenLightIsOn !== false;
                     root.querySelector('#RestorePreviousBrightness').checked = config.RestorePreviousBrightness !== false;
 
+                    var cloudKey = String(config.CloudApiKey || '').trim();
+                    if (cloudApiKeyInput) {
+                        cloudApiKeyInput.value = cloudKey;
+                    }
+
+                    loadedCloudApiKey = cloudKey;
                     mappingList.innerHTML = '';
                     ruleCounter = 0;
 
@@ -1396,27 +2380,54 @@
                         var colorInput = row.querySelector('[data-role="color"]');
                         var sceneSelect = row.querySelector('[data-role="scene"]');
                         var userId = userSelect.value;
-                        var ip = getRuleIp(row);
+                        var selected = getSelectedDevice(row);
+                        var isCloud = selected && selected.kind === 'cloud';
+                        var cloudDevice = isCloud ? selected.device : null;
+                        var ip = '';
 
                         if (!userId) {
                             return { error: t('validation.userMissing', { position: position }), focus: userSelect };
                         }
 
-                        if (!ip) {
-                            return { error: t('validation.deviceMissing', { position: position }), focus: deviceSelect };
+                        if (isCloud) {
+                            if (!cloudDevice || !cloudDevice.deviceId || !cloudDevice.sku) {
+                                return { error: t('validation.cloudDeviceMissing', { position: position }), focus: deviceSelect };
+                            }
+                        } else {
+                            ip = getRuleIp(row);
+
+                            if (!ip) {
+                                return { error: t('validation.deviceMissing', { position: position }), focus: deviceSelect };
+                            }
+
+                            if (!isValidIpv4(ip)) {
+                                return {
+                                    error: t('validation.invalidIp', { position: position, ip: ip }),
+                                    focus: deviceSelect.value === '__manual__' ? manualInput : deviceSelect
+                                };
+                            }
                         }
 
-                        if (!isValidIpv4(ip)) {
-                            return {
-                                error: t('validation.invalidIp', { position: position, ip: ip }),
-                                focus: deviceSelect.value === '__manual__' ? manualInput : deviceSelect
-                            };
+                        var action = actionSelect ? actionSelect.value : '';
+                        var cloudActions = [
+                            'cloudmainoff', 'cloudmainon',
+                            'cloudbackgroundoff', 'cloudbackgroundon',
+                            'cloudfanoff', 'cloudfanon', 'cloudscene'
+                        ];
+                        var lanActions = ['dim', 'color', 'scene', 'off'];
+
+                        if (isCloud) {
+                            if (cloudActions.indexOf(action) < 0) {
+                                return { error: t('validation.cloudActionMissing', { position: position }), focus: actionSelect };
+                            }
+                        } else if (lanActions.indexOf(action) < 0) {
+                            return { error: t('validation.actionMissing', { position: position }), focus: actionSelect };
                         }
 
-                        var action = normalizeActionValue(actionSelect ? actionSelect.value : 'dim');
                         var dimInput = row.querySelector('[data-role="dim"]');
-                        var dim = parsePercent(dimInput.value);
-                        if ((action === 'dim' || action === 'color') && dim === null) {
+                        var dim = parsePercent(dimInput ? dimInput.value : '');
+
+                        if (!isCloud && (action === 'dim' || action === 'color') && dim === null) {
                             return { error: t('validation.dimRange', { position: position }), focus: dimInput };
                         }
 
@@ -1425,7 +2436,7 @@
                         }
 
                         var colorHex = normalizeColorValue(colorInput ? colorInput.value : '');
-                        if (action === 'color' && !/^#[0-9a-f]{6}$/i.test(colorHex)) {
+                        if (!isCloud && action === 'color' && !/^#[0-9a-f]{6}$/i.test(colorHex)) {
                             return { error: t('validation.colorInvalid', { position: position }), focus: colorInput };
                         }
 
@@ -1434,19 +2445,62 @@
                             sceneCode = 0;
                         }
 
-                        if (action === 'scene' && (sceneCode <= 0 || sceneCode > 255)) {
+                        if (!isCloud && action === 'scene' && (sceneCode <= 0 || sceneCode > 255)) {
                             return { error: t('validation.sceneMissing', { position: position }), focus: sceneSelect };
                         }
 
-                        var restore = parsePercent(row.querySelector('[data-role="restore"]').value);
-                        if (restore === null) {
-                            return { error: t('validation.restoreRange', { position: position }), focus: row.querySelector('[data-role="restore"]') };
+                        var restoreInput = row.querySelector('[data-role="restore"]');
+                        var restore = parsePercent(restoreInput ? restoreInput.value : '');
+
+                        if ((!isCloud || action === 'cloudscene') && restore === null) {
+                            return { error: t('validation.restoreRange', { position: position }), focus: restoreInput };
                         }
 
-                        var knownDevice = findDevice(ip);
-                        var deviceName = knownDevice
-                            ? (knownDevice.sku || '')
-                            : (deviceSelect.value === '__manual__' ? '' : (row.dataset.deviceName || ''));
+                        if (restore === null) {
+                            restore = 100;
+                        }
+
+                        var cloudRestoreSelect = row.querySelector('[data-role="cloudRestore"]');
+                        var cloudRestoreMode = isCloud
+                            ? normalizeCloudRestoreMode(cloudRestoreSelect ? cloudRestoreSelect.value : '')
+                            : 'previous';
+                        var cloudSceneType = '';
+                        var cloudSceneInstance = '';
+                        var cloudSceneValue = '';
+                        var cloudSceneName = '';
+
+                        if (isCloud && action === 'cloudscene') {
+                            cloudSceneType = row.dataset.cloudSceneType || '';
+                            cloudSceneInstance = row.dataset.cloudSceneInstance || '';
+                            cloudSceneValue = row.dataset.cloudSceneValue || '';
+                            cloudSceneName = row.dataset.cloudSceneName || '';
+
+                            var cloudSceneSelect = row.querySelector('[data-role="cloudScene"]');
+
+                            if ((!cloudSceneType || !cloudSceneInstance || !cloudSceneValue)
+                                && cloudSceneSelect
+                                && cloudSceneSelect.value) {
+                                var selectedCloudScene = findCloudScene(cloudDevice.deviceId, cloudSceneSelect.value);
+
+                                if (selectedCloudScene) {
+                                    cloudSceneType = selectedCloudScene.type;
+                                    cloudSceneInstance = selectedCloudScene.instance;
+                                    cloudSceneValue = selectedCloudScene.valueJson;
+                                    cloudSceneName = selectedCloudScene.name;
+                                }
+                            }
+
+                            if (!cloudSceneType || !cloudSceneInstance || !cloudSceneValue) {
+                                return { error: t('validation.cloudSceneMissing', { position: position }), focus: cloudSceneSelect };
+                            }
+                        }
+
+                        var knownDevice = isCloud ? null : findDevice(ip);
+                        var deviceName = isCloud
+                            ? cloudDevice.sku
+                            : (knownDevice
+                                ? (knownDevice.sku || '')
+                                : (deviceSelect.value === '__manual__' ? '' : (row.dataset.deviceName || '')));
                         var jellyfinDeviceId = clientSelect.value || '';
                         var jellyfinDevice = findJellyfinDevice(jellyfinDeviceId);
                         var jellyfinDeviceName = '';
@@ -1467,11 +2521,20 @@
                             JellyfinDeviceId: jellyfinDeviceId,
                             JellyfinDeviceName: jellyfinDeviceName,
                             JellyfinAppName: jellyfinAppName,
-                            DeviceIp: ip,
+                            ConnectionType: isCloud ? 'cloud' : 'lan',
+                            DeviceIp: isCloud ? '' : ip,
                             DeviceName: deviceName,
+                            CloudDeviceId: isCloud ? cloudDevice.deviceId : '',
+                            CloudSku: isCloud ? cloudDevice.sku : '',
+                            CloudDeviceName: isCloud ? (cloudDevice.name || cloudDevice.sku) : '',
                             Action: action,
                             ColorHex: colorHex,
-                            SceneCode: sceneCode,
+                            SceneCode: isCloud ? 0 : sceneCode,
+                            CloudRestoreMode: isCloud ? cloudRestoreMode : 'previous',
+                            CloudSceneType: isCloud && action === 'cloudscene' ? cloudSceneType : '',
+                            CloudSceneInstance: isCloud && action === 'cloudscene' ? cloudSceneInstance : '',
+                            CloudSceneValue: isCloud && action === 'cloudscene' ? cloudSceneValue : '',
+                            CloudSceneName: isCloud && action === 'cloudscene' ? cloudSceneName : '',
                             DimBrightness: dim,
                             RestoreBrightness: restore,
                             Enabled: row.querySelector('[data-role="enabled"]').checked
@@ -1509,6 +2572,7 @@
                     }
 
                     Dashboard.showLoadingMsg();
+                    var cloudKeyBeforeSave = loadedCloudApiKey;
 
                     ApiClient.getPluginConfiguration(PLUGIN_ID).then(function (config) {
                         config.Enabled = root.querySelector('#Enabled').checked;
@@ -1516,13 +2580,36 @@
                         config.RestoreDelayMs = restoreDelay;
                         config.OnlyWhenLightIsOn = root.querySelector('#OnlyWhenLightIsOn').checked;
                         config.RestorePreviousBrightness = root.querySelector('#RestorePreviousBrightness').checked;
+                        config.CloudApiKey = cloudApiKeyInput ? cloudApiKeyInput.value.trim() : '';
                         config.Mappings = collected.mappings;
 
                         return ApiClient.updatePluginConfiguration(PLUGIN_ID, config);
                     }).then(function (result) {
                         Dashboard.processPluginConfigurationUpdateResult(result);
+
+                        var savedKey = cloudApiKeyInput ? cloudApiKeyInput.value.trim() : '';
+                        var keyChanged = savedKey !== cloudKeyBeforeSave;
+                        loadedCloudApiKey = savedKey;
+
+                        if (!savedKey) {
+                            cloudDevices = [];
+                            clearCloudSceneCache();
+                            setCloudStatus('');
+
+                            if (keyChanged) {
+                                refreshAllRuleDeviceOptions();
+                            }
+
+                            return null;
+                        }
+
+                        if (keyChanged) {
+                            return refreshCloudDevices(true, true);
+                        }
+
+                        return null;
                     }).catch(function (error) {
-                        console.error('Govee Lights: failed to load plugin settings.', error);
+                        console.error('Govee Lights: failed to save plugin settings.', error);
                         Dashboard.alert({
                             title: 'Govee Lights',
                             message: t('error.save')
@@ -1566,11 +2653,29 @@
                         jellyfinDevices = normalizeJellyfinDevices(results[3]);
 
                         availableDevices = [];
+                        cloudDevices = [];
+                        clearCloudSceneCache();
                         mergeDevices(knownDevices);
                         discoveryStatus.textContent = '';
-                        applyConfig(config);
+
+                        var cloudKey = String(config.CloudApiKey || '').trim();
+                        loadedCloudApiKey = cloudKey;
+
+                        if (cloudApiKeyInput) {
+                            cloudApiKeyInput.value = cloudKey;
+                        }
+
+                        if (!cloudKey) {
+                            setCloudStatus('');
+                            applyConfig(config);
+                            return null;
+                        }
+
+                        return refreshCloudDevices(false, false).then(function () {
+                            applyConfig(config);
+                        });
                     }).catch(function (error) {
-                        console.error('Govee Lights: failed to save plugin settings.', error);
+                        console.error('Govee Lights: failed to load plugin settings.', error);
                         Dashboard.alert({
                             title: 'Govee Lights',
                             message: t('error.load')
@@ -1584,6 +2689,9 @@
                 applyStaticText();
                 form.addEventListener('submit', onSubmit);
                 discoverButton.addEventListener('click', discoverDevices);
+                refreshCloudButton.addEventListener('click', function () {
+                    refreshCloudDevices(true, true);
+                });
                 addRuleButton.addEventListener('click', function () {
                     addRule({});
                 });

@@ -18,8 +18,12 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton<GoveeLanClient>();
         serviceCollection.AddHostedService(provider => provider.GetRequiredService<GoveeLanClient>());
 
+        serviceCollection.AddSingleton<GoveeCloudClient>();
+
         serviceCollection.AddSingleton<GoveePlaybackService>();
         serviceCollection.AddHostedService(provider => provider.GetRequiredService<GoveePlaybackService>());
+
+        serviceCollection.AddSingleton<GoveeCloudPlaybackService>();
+        serviceCollection.AddHostedService(provider => provider.GetRequiredService<GoveeCloudPlaybackService>());
     }
 }
-

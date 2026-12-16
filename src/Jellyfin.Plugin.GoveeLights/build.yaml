@@ -1,25 +1,31 @@
 ---
 name: "Govee Lights"
 guid: "6f1c1a2e-4b0d-45c8-9e57-3e2d8a7b9c10"
-version: "1.1.0.0"
+version: "1.2.0.0"
 targetAbi: "12.0.0.0"
 framework: "net10.0"
-overview: "Playback-aware local Govee LAN control for Jellyfin 12."
+overview: "Playback-aware Govee LAN control with optional official Govee Cloud actions for Jellyfin 12."
 description: >
-  Controls Govee lights over the local network (Govee LAN API) while a selected
-  Jellyfin user is playing. Rules can dim, set a color, activate a locally
-  supported scene, or turn the device off, and restore the previous state when
-  playback pauses or stops. Each rule can optionally be limited to one Jellyfin
-  client. The configuration page is available in English and Danish. No cloud
-  account or API key is required.
+  Controls Govee lights while a selected Jellyfin user is playing. LAN is the
+  default and needs no cloud account or API key: rules can dim, set a color,
+  activate a locally supported scene, or turn the device off, and restore the
+  previous state when playback pauses or stops. An optional Govee Developer API
+  key adds cloud-only controls for compatible devices: separate main-light,
+  background-ring and fan power toggles plus Govee Home scenes. Each rule can
+  optionally be limited to one Jellyfin client. The configuration page is
+  available in English and Danish.
 category: "General"
 owner: "JonathanNet"
 artifacts:
   - "Jellyfin.Plugin.GoveeLights.dll"
 changelog: >
-  Adds per-rule advanced actions: Dim, Color, Scene, and Turn off. Adds local
-  H1310/H612A/H6004 scene support (experimental), color and power restoration,
-  and an updated English/Danish configuration page. Existing rules default to
-  Dim. The "Act only when the light is on" option now applies to every action
-  and can turn an off light on when disabled. Separate H1310 top/bottom zones
-  remain unavailable over LAN.
+  Adds optional Govee Cloud mode using the official Govee Developer API. Each
+  rule can target compatible cloud devices for main-light/background-ring
+  power, fan power, and Govee Home scenes, with per-rule restore modes and
+  documented fallbacks when Govee does not report component state. LAN remains
+  the default and needs no API key. Adds cloud device/scene loading and
+  testing, English/Danish UI text, and cloud error and rate-limit handling.
+  Cloud control responses that Govee acknowledges but rejects in
+  capability.state are treated as failures and retried.
+  Cloud mode requires a Govee Developer API key; no unofficial cloud or BLE
+  protocols are used.

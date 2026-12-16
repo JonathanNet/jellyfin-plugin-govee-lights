@@ -33,6 +33,13 @@ public class PluginConfiguration : BasePluginConfiguration
     public bool RestorePreviousBrightness { get; set; } = true;
 
     /// <summary>
+    /// Gets or sets the optional Govee Developer API key used for cloud-only actions
+    /// such as separate ceiling-fan light zones, fan power, and Govee Home scenes.
+    /// The key is stored in Jellyfin's plugin configuration.
+    /// </summary>
+    public string CloudApiKey { get; set; } = string.Empty;
+
+    /// <summary>
     /// Gets or sets the rules that connect Jellyfin users to Govee devices.
     /// </summary>
     public List<GoveeMapping> Mappings { get; set; } = [];
@@ -66,18 +73,41 @@ public class GoveeMapping
     public string JellyfinAppName { get; set; } = string.Empty;
 
     /// <summary>
-    /// Gets or sets the IPv4 address of the Govee device.
+    /// Gets or sets how the Govee device is controlled.
+    /// Supported values are "lan" (default) and "cloud".
+    /// </summary>
+    public string ConnectionType { get; set; } = "lan";
+
+    /// <summary>
+    /// Gets or sets the IPv4 address of the Govee device for LAN rules.
     /// </summary>
     public string DeviceIp { get; set; } = string.Empty;
 
     /// <summary>
-    /// Gets or sets the Govee model (SKU) or a friendly device name.
+    /// Gets or sets the Govee model (SKU) or a friendly device name for LAN rules.
     /// </summary>
     public string DeviceName { get; set; } = string.Empty;
 
     /// <summary>
+    /// Gets or sets the Govee Developer API device id for cloud rules.
+    /// </summary>
+    public string CloudDeviceId { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Gets or sets the Govee model (SKU) for cloud rules.
+    /// </summary>
+    public string CloudSku { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Gets or sets the friendly Govee Home device name for cloud rules.
+    /// </summary>
+    public string CloudDeviceName { get; set; } = string.Empty;
+
+    /// <summary>
     /// Gets or sets the advanced action used while the rule is active.
-    /// Supported values are "Dim" (default), "Color", "Scene", and "Off".
+    /// LAN actions are "Dim" (default), "Color", "Scene", and "Off".
+    /// Cloud actions are "cloudMainOff", "cloudMainOn", "cloudBackgroundOff",
+    /// "cloudBackgroundOn", "cloudFanOff", "cloudFanOn", and "cloudScene".
     /// </summary>
     public string Action { get; set; } = "Dim";
 
@@ -91,6 +121,33 @@ public class GoveeMapping
     /// A value of 0 means no scene is selected.
     /// </summary>
     public int SceneCode { get; set; }
+
+    /// <summary>
+    /// Gets or sets how a cloud power action is restored after playback. Supported
+    /// values are "previous" (default), "on", "off", and "none". When the previous
+    /// state is not reported, "previous" falls back to the opposite of the action.
+    /// </summary>
+    public string CloudRestoreMode { get; set; } = "previous";
+
+    /// <summary>
+    /// Gets or sets the Govee capability type for a selected Govee Home scene.
+    /// </summary>
+    public string CloudSceneType { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Gets or sets the Govee capability instance for a selected Govee Home scene.
+    /// </summary>
+    public string CloudSceneInstance { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Gets or sets the raw JSON value Govee expects for the selected scene.
+    /// </summary>
+    public string CloudSceneValue { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Gets or sets the display name of the selected Govee Home scene.
+    /// </summary>
+    public string CloudSceneName { get; set; } = string.Empty;
 
     /// <summary>
     /// Gets or sets the brightness percentage to use while playing.
