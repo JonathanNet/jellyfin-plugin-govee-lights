@@ -192,22 +192,24 @@ public class GoveeLightsController : ControllerBase
         try
         {
             var devices = await _cloudClient.GetDevicesAsync(apiKey, refresh, cancellationToken).ConfigureAwait(false);
-            var compatibleDevices = devices
-                .Where(device =>
-                    device.SupportsMainLight
-                    || device.SupportsBackgroundLight
-                    || device.SupportsFan
-                    || device.SupportsLightScenes)
+    var compatibleDevices = devices
+        .Where(device =>
+            device.SupportsMainLight
+            || device.SupportsBackgroundLight
+            || device.SupportsFan
+            || device.SupportsLightScenes
+            || device.SupportsColorTemperature)
                 .Select(device => new CloudDeviceDto
                 {
                     DeviceId = device.DeviceId,
                     Sku = device.Sku,
                     Name = device.DisplayName,
                     SupportsMainLight = device.SupportsMainLight,
-                    SupportsBackgroundLight = device.SupportsBackgroundLight,
-                    SupportsFan = device.SupportsFan,
-                    SupportsScenes = device.SupportsLightScenes
-                })
+            SupportsBackgroundLight = device.SupportsBackgroundLight,
+            SupportsFan = device.SupportsFan,
+            SupportsScenes = device.SupportsLightScenes,
+            SupportsColorTemperature = device.SupportsColorTemperature
+        })
                 .OrderBy(device => device.Name, StringComparer.OrdinalIgnoreCase)
                 .ThenBy(device => device.Sku, StringComparer.OrdinalIgnoreCase)
                 .ToList();

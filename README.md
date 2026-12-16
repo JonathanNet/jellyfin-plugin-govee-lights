@@ -4,7 +4,7 @@
 
 ![Govee Lights](docs/govee-lights-banner.png)
 
-A Jellyfin plugin that controls Govee lights while a selected user – and optionally a selected Jellyfin device – is playing. Each rule can use the local **Govee LAN API (UDP)**, or optional **Govee Cloud** actions. LAN is the default and needs no cloud account or API key: rules can dim, set a color, activate a locally supported scene, or turn the device off, and the previous state is restored when the user pauses or stops. An optional Govee Developer API key adds cloud-only actions for compatible devices: separate main-light and background-ring (top/bottom) power, fan power, and Govee Home scenes.
+A Jellyfin plugin that controls Govee lights while a selected user – and optionally a selected Jellyfin device – is playing. Each rule can use the local **Govee LAN API (UDP)**, or optional **Govee Cloud** actions, and can be limited to a time-of-day window. LAN is the default and needs no cloud account or API key: rules can dim, set a color or color temperature, activate a locally supported scene, or turn the device off, and the previous state is restored when the user pauses or stops. An optional Govee Developer API key adds cloud actions for compatible devices: separate main-light and background-ring (top/bottom) power, fan power, Govee Home scenes, and color temperature.
 
 All LAN traffic goes directly to the devices on your local network. Cloud actions use only Govee's official Developer API, and the API key is sent only to that API. The key is stored in Jellyfin's plugin configuration. See [Govee Cloud (optional)](#govee-cloud-optional) and [Limitations](#limitations).
 
@@ -16,17 +16,18 @@ The configuration page follows Jellyfin's interface language and is available in
 
 - **LAN by default, with no cloud account or API key required.** Choose a Jellyfin user, an optional Jellyfin client (for example **Bedroom › Wholphin 1.1.2…**) and a Govee device found by LAN scan or entered manually by IP address.
 - Restrict a rule to one Jellyfin device so only playback from, for example, the bedroom Wholphin client affects the light.
-- LAN actions per rule: **Dim brightness**, **Set color**, **Use local scene**, and **Turn off**.
-- Dim to a chosen brightness while playing, or apply an RGB color at that brightness.
+- LAN actions per rule: **Dim brightness**, **Set color**, **Set color temperature**, **Use local scene**, and **Turn off**.
+- Dim to a chosen brightness while playing, apply an RGB color at that brightness, or set a color temperature (Kelvin) at that brightness.
+- Optionally limit any rule to a time-of-day window, such as **13:00–22:00**. Windows use the Jellyfin server's local time, support overnight ranges, and activate/restore automatically at their boundaries.
 - Activate a locally supported scene. Local scene support is experimental and depends on the device and firmware.
 - Turn a LAN-controlled device off while playing; the previous power state is restored when playback pauses or stops.
-- Restore the previous brightness and, for advanced LAN actions, the previous color or power state when it can be read.
+- Restore the previous brightness and, for advanced LAN actions, the previous color, color temperature or power state when it can be read.
 - Smooth brightness dimming and restoration through a series of LAN commands.
 - A short delay before restoration avoids flicker on pause → play or when moving to the next episode.
 - Multiple rules per user and multiple users per light. The light is restored only when none of the matching rules is active. Conflicts between different actions are resolved with fixed priorities, described under [Rules](#rules).
 - **Optional Govee Cloud mode.** Add a Govee Developer API key to select compatible cloud devices from your Govee account and expose only the capabilities each device reports.
-- Cloud actions per rule: a **Govee Home scene** or power toggles for the **main light**, **background ring**, and **fan**.
-- Per-rule cloud restore behavior: **Previous state (fallback: opposite)**, **On**, **Off**, or **Leave as is** for cloud power actions. Cloud scenes restore Govee-reported power, brightness, and color when possible.
+- Cloud actions per rule: a **Govee Home scene**, **color temperature**, or power toggles for the **main light**, **background ring**, and **fan**.
+- Per-rule cloud restore behavior: **Previous state (fallback: opposite)**, **On**, **Off**, or **Leave as is** for cloud power actions. Cloud scenes restore Govee-reported power, brightness, and color when possible. Cloud color temperature changes only the color temperature and restores the reported color and power state.
 - Refresh cloud devices, test a cloud device's reported state, and see clear error messages. The plugin backs off and retries when Govee reports rate limits.
 - **Test device** shows whether a LAN device responds and whether it is on, or the cloud-reported state for a cloud device.
 - English and Danish configuration page, following Jellyfin's interface language.
@@ -67,7 +68,7 @@ Only needed if you want cloud actions. LAN rules keep working without them.
    ```
 
 3. Save and open the **Catalog** tab. **Govee Lights** appears under **General** with its own image.
-4. Install version `1.2.0.0` and restart Jellyfin when prompted.
+4. Install version `1.3.0.0` and restart Jellyfin when prompted.
 
 The repository files are served from the public GitHub repository [JonathanNet/jellyfin-plugin-govee-lights](https://github.com/JonathanNet/jellyfin-plugin-govee-lights). Jellyfin must be able to reach `raw.githubusercontent.com`.
 
@@ -78,7 +79,7 @@ The repository files are served from the public GitHub repository [JonathanNet/j
    - Windows (installer): `C:\ProgramData\Jellyfin\Server\plugins\`
    - Linux (package): `/var/lib/jellyfin/plugins/`
    - Docker: `/config/plugins/`
-3. Create the folder `plugins/Govee Lights` if it does not exist, then extract the **contents** of `Jellyfin.Plugin.GoveeLights_1.2.0.0.zip` into that folder so the path becomes:
+3. Create the folder `plugins/Govee Lights` if it does not exist, then extract the **contents** of `Jellyfin.Plugin.GoveeLights_1.3.0.0.zip` into that folder so the path becomes:
 
    ```text
    plugins/Govee Lights/Jellyfin.Plugin.GoveeLights.dll
@@ -117,12 +118,13 @@ The built DLL is then located at `src/Jellyfin.Plugin.GoveeLights/bin/Release/ne
    - Choose **Jellyfin user**.
    - Optionally choose **Jellyfin device (optional)**. Select, for example, `Bedroom › Wholphin 1.1.2-0-gc530f5c5` to react only to that client. Leave it on **All Jellyfin devices (no restriction)** to react to all of the user's devices.
    - Choose **Govee device**. LAN devices are under **Local network**; cloud devices are under **Govee Cloud**, shown as `Govee Home name · model · Govee Cloud`.
-   - Expand **Advanced: action, color, scene and power** and choose an **Advanced action**:
-     - LAN actions: **Dim brightness**, **Set color**, **Use local scene**, **Turn off**.
-     - Cloud actions: **Govee Home scene**, **Main light: off/on**, **Background ring: off/on**, **Fan: off/on**. Only actions advertised by that device are offered.
-     - **Main light**, **Background ring**, and **Fan** are separate power toggles; they switch that component on or off, not its brightness or color. **Govee Home scene** activates a scene from your Govee account.
-   - For **Dim** and **Color**, set **Dim to (%)**. For **Color**, pick the color; for **Use local scene**, choose one of the locally supported scenes. For cloud power actions choose **Restore after playback**; for a cloud **Govee Home scene**, choose a scene. For any scene, **Restore to (%)** is the fallback brightness.
-   - For LAN Dim and Color, **Dim to (%)** is the brightness while playing (default 20%). **Restore to (%)** is the fallback brightness (default 100%).
+   - Expand **Advanced: action, color, temperature, scene and power** and choose an **Advanced action**:
+     - LAN actions: **Dim brightness**, **Set color**, **Set color temperature**, **Use local scene**, **Turn off**.
+     - Cloud actions: **Govee Home scene**, **Color temperature**, **Main light: off/on**, **Background ring: off/on**, **Fan: off/on**. Only actions advertised by that device are offered.
+     - **Main light**, **Background ring**, and **Fan** are separate power toggles; they switch that component on or off, not its brightness or color. **Govee Home scene** activates a scene from your Govee account. **Color temperature** is offered only when Govee reports color-temperature support for the device; it changes only the color temperature and leaves brightness alone.
+   - For **Dim**, **Color**, and **Set color temperature**, set **Dim to (%)**. For **Color**, pick the color; for **Set color temperature**, enter a Kelvin value from 1000 to 10000; for **Use local scene**, choose one of the locally supported scenes. For cloud power actions choose **Restore after playback**; for a cloud **Govee Home scene**, choose a scene. For LAN rules and cloud scenes, **Restore to (%)** is the fallback brightness.
+   - For LAN Dim, Color and Color temperature, **Dim to (%)** is the brightness while playing (default 20%). **Restore to (%)** is the fallback brightness (default 100%).
+   - Optionally enable **Only during a time window** and enter **Active from** and **Active to**. Times use the server's local 24-hour clock. The start is included, the end is excluded, a start later than the end spans midnight, and equal times mean all day.
    - Keep **Rule active** enabled.
 7. Click **Test device** to check the connection. It does not change the light or fan. For a LAN device it shows whether the device responds; for a cloud device it shows Govee's reported online state, whole-device power, and brightness. Cloud test results can reflect a delayed state.
 8. Click **Save**.
@@ -137,11 +139,12 @@ Cloud mode is optional. It uses only Govee's official Developer API at `https://
 
 - **API key.** Apply in Govee Home (**Profile → Settings → Apply for API Key**). Govee emails the key to the address registered with your Govee account. Each account has one valid key at a time; applying for a new key invalidates the previous one. Paste the current key into **Govee Developer API key** and click **Save**. Save a changed key before using **Refresh cloud devices**.
 - **Storage and privacy.** The key is stored in plaintext in Jellyfin's plugin configuration XML on the server and is sent only to Govee's official API. It is not written to Jellyfin logs. Restrict access to the Jellyfin server and its configuration files. A test-only base-URL override for development is described under [Development](#development).
-- **Compatible devices.** After Save, the page asks Govee for the account's devices and shows only those that advertise at least one supported action. The actions offered for a rule depend on the selected device's capabilities. Clicking **Refresh cloud devices** bypasses the device cache and reloads the list and scenes.
+- **Compatible devices.** After Save, the page asks Govee for the account's devices and shows only those that advertise at least one supported action (power toggles, scenes, or color temperature). The actions offered for a rule depend on the selected device's capabilities. Clicking **Refresh cloud devices** bypasses the device cache and reloads the list and scenes.
 - **Available cloud actions (per rule):**
   - **Govee Home scene** – activates a scene returned by Govee for that device. The plugin merges static scenes from the device list with dynamic scenes from Govee's scene endpoint and removes duplicates with the same type, instance, and value.
+  - **Color temperature** – sets Govee's global `colorTemperatureK` when the device advertises it. The plugin reads and stores the reported whole-device power, color temperature, and RGB color before applying it. On pause/stop it restores the reported power and color (the reported color temperature, or RGB when no temperature is reported). It does not change brightness.
   - **Main light: on/off**, **Background ring: on/off**, **Fan: on/off** – set the power of that separate component when the device advertises the corresponding switch.
-- **Not offered in cloud mode by this plugin:** per-zone brightness or color, fan speed, reverse airflow, segment control, DIY scenes, and snapshots.
+- **Not offered in cloud mode by this plugin:** per-zone brightness, color or color temperature, fan speed, reverse airflow, segment control, DIY scenes, and snapshots.
 - **Caching and rate limits.** Device lists and scenes are cached for about 5 minutes and state readback for 2 seconds. The plugin spaces control commands per device by at least 550 ms and backs off when Govee reports rate limits, honoring `Retry-After` when supplied. See Govee's published rate limits.
 
 **Govee's state readback can be delayed or stale.** In testing with an H1310, the main-light toggle physically turned the light on and off, while `device/state` kept reporting the old main-light value for many seconds and was still stale immediately after restore; Govee's reported power, brightness, and color later converged. Govee does not report the active Govee Home scene. Therefore:
@@ -149,6 +152,7 @@ Cloud mode is optional. It uses only Govee's official Developer API at `https://
 - The plugin restores the state it read when the rule became active, not from a readback taken after the action. If the initial state for a component is unavailable, **Previous state (fallback: opposite)** restores the opposite of the applied action. Choose **On**, **Off**, or **Leave as is** under **Restore after playback** for a predictable restore that does not depend on Govee's readback.
 - **Act only when the light is on** for cloud rules uses Govee's whole-device power state. On H1310-style fixtures that can mean the fixture has power rather than that the main or background light is lit, so component rules can still run while that component is off.
 - Wait for Govee's state to catch up before treating **Test device** or Govee Home as an authoritative check immediately after a cloud rule.
+- Cloud color temperature is offered only when Govee reports the `colorTemperatureK` capability. The action changes only color temperature; brightness stays as it is. The UI accepts 1000–10000 K, but Govee or the device may clamp or reject values outside the model's supported range.
 
 ### Settings
 
@@ -157,14 +161,16 @@ Cloud mode is optional. It uses only Govee's official Developer API at `https://
 | **Enable Govee Lights** | Turns all LAN and cloud rules on or off. If turned off while a rule has changed a light, the plugin restores it. |
 | **Fade duration (ms)** | Fade time for LAN brightness changes and restores. `0` is instant. Recommended: `800`. Cloud controls do not fade. |
 | **Restoration delay (ms)** | Wait time after pause/stop before LAN or cloud state is restored. Avoids flicker at the next episode. Recommended: `750`. |
-| **Act only when the light is on** | Skips a rule while the device reports off. For LAN, this uses the LAN state; for cloud, Govee's whole-device power state. When disabled, LAN Dim/Color/Scene and cloud actions are applied even if the device reports off and may turn it on. A LAN device that does not answer status queries is controlled anyway, except **Turn off**, which needs a known on state. On H1310-style fixtures, Govee's whole-device power can mean the fixture has power rather than that a particular light zone is lit. |
-| **Restore previous brightness** | Restores the brightness from before the rule on pause/stop, for LAN and cloud scenes. For LAN Color and Scene, the previous color is also restored when it can be read; LAN Turn off restores the previous power state. Cloud scenes restore Govee-reported whole-device power, brightness, and color temperature or RGB when available; the active scene itself is not restored. If brightness cannot be read, the rule's **Restore to (%)** is used. |
+| **Act only when the light is on** | Skips a rule while the device reports off. For LAN, this uses the LAN state; for cloud, Govee's whole-device power state. When disabled, LAN Dim/Color/Color temperature/Scene and cloud actions are applied even if the device reports off and may turn it on. A LAN device that does not answer status queries is controlled anyway, except **Turn off**, which needs a known on state. On H1310-style fixtures, Govee's whole-device power can mean the fixture has power rather than that a particular light zone is lit. |
+| **Restore previous brightness** | Restores the brightness from before the rule on pause/stop for LAN rules and cloud scenes. For LAN Color, Color temperature and Scene, the previous color/color temperature is also restored when it can be read; LAN Turn off restores the previous power state. Cloud scenes restore Govee-reported whole-device power, brightness, and color temperature or RGB when available; the active scene itself is not restored. Cloud color temperature restores the reported color and power state and does not change brightness. If brightness cannot be read for a LAN rule or cloud scene, the rule's **Restore to (%)** is used. |
 | **Govee Developer API key** | Optional key for cloud rules. Stored in Jellyfin's plugin configuration and sent only to the official Govee API. |
 | **Refresh cloud devices** | Reloads compatible cloud devices and their scenes for the saved API key. Save a changed key first. |
 
 ### Rules
 
 Each rule connects one Jellyfin user (and optionally one Jellyfin client) to one Govee device using either LAN or Govee Cloud. LAN and cloud rules run in separate services and are not coordinated with each other.
+
+Each rule can optionally be limited to a time-of-day window. The window is evaluated against the Jellyfin server's local time. The start time is inclusive and the end time is exclusive; a start later than the end spans midnight (for example 22:00–06:00), and equal start and end times mean all day. Outside the window the rule is inactive, so any state it applied is restored; it becomes active automatically when the window opens if playback is still in progress. The plugin rechecks rules about every two seconds, so a boundary can take a few seconds to take effect.
 
 The rule only reacts when both the user and – if selected – the Jellyfin device match an active, unpaused playback session. If the same user plays on another client, the light is not changed by that rule.
 
@@ -174,15 +180,16 @@ A **LAN rule** uses a device under **Local network** and reacts while the user i
 
 - **Dim brightness** dims to **Dim to (%)**.
 - **Set color** applies the chosen RGB color at **Dim to (%)**.
+- **Set color temperature** applies the chosen Kelvin value at **Dim to (%)**. The UI accepts 1000–10000 K; Govee or the device may clamp or reject values outside the model's supported range.
 - **Use local scene** activates the chosen locally supported scene. The scene controls its own brightness.
 - **Turn off** turns the device off while the rule is active; the previous power state is restored on pause or stop.
 
-**Dim to (%)** is used by Dim and Color. **Restore to (%)** is the fallback brightness when the previous brightness cannot be read. **Rule active** can be turned off without deleting the rule.
+**Dim to (%)** is used by Dim, Color and Color temperature. **Restore to (%)** is the fallback brightness when the previous brightness cannot be read. **Rule active** can be turned off without deleting the rule.
 
 When several LAN rules target the same device and match at the same time:
 
-1. **Turn off** wins over **Use local scene**, which wins over **Set color**, which wins over **Dim brightness**.
-2. Within Dim and Color, the lowest **Dim to (%)** wins.
+1. **Turn off** wins over **Use local scene**, which wins over **Set color**, which wins over **Set color temperature**, which wins over **Dim brightness**.
+2. Within Set color, Set color temperature and Dim brightness, the lowest **Dim to (%)** wins.
 3. Within Scene and Turn off, the first matching rule in the list wins.
 
 The LAN state is restored only when none of the matching LAN rules is active.
@@ -197,19 +204,23 @@ A **cloud rule** uses a device under **Govee Cloud** and requires a Govee Develo
   - **Previous state (fallback: opposite)** restores the component state Govee reported when the rule was applied. If that component's state was not reported, it restores the opposite of the applied action.
   - **On** and **Off** always restore to that state. **Leave as is** sends no restore for that target.
 - **Govee Home scene** activates the selected scene. Before activation the plugin saves Govee's reported whole-device power, brightness, color temperature, and RGB color. On pause/stop it restores power to the reported state, uses the reported color temperature (or RGB when no temperature is reported), and restores the reported brightness when **Restore previous brightness** is enabled; otherwise it uses the rule's **Restore to (%)**. Govee does not report the active scene, so the active scene itself is not restored.
+- **Color temperature** sets Govee's global color temperature in Kelvin. The action is offered only when the device advertises color-temperature support. It does not change brightness. Before applying it the plugin saves Govee's reported whole-device power, color temperature, and RGB color. On pause/stop it restores the reported power and color (the reported color temperature, or RGB when no temperature is reported), or returns the device to off when it was off at rule start.
 
 When several cloud rules target the same device and match at once:
 
 1. For each device and power component, if any active rule targets that component with an **off** action, off wins; otherwise the first active **on** action in the list is used. The chosen rule's **Restore after playback** setting applies. Different components are controlled independently.
 2. For the device's scene slot, the first active cloud scene rule in the list is used.
-3. Cloud scene and cloud power rules are separate targets and can apply at the same time. Their commands may affect each other (for example, restoring a scene changes brightness and color). Avoid combining them for the same light when you need a predictable single result.
-4. Cloud state is restored when no matching cloud rule remains active, when the plugin is disabled, or when Jellyfin shuts down gracefully.
+3. For the device's color-temperature slot, the first active cloud color-temperature rule in the list is used.
+4. Cloud scenes, cloud color temperature and cloud power rules are separate targets and can apply at the same time. Their commands may affect each other (for example, restoring a scene changes brightness and color). Avoid combining them for the same light when you need a predictable single result.
+5. Cloud state is restored when no matching cloud rule remains active, when the plugin is disabled, or when Jellyfin shuts down gracefully.
 
 Cloud state readback can be delayed, as described under [Govee Cloud (optional)](#govee-cloud-optional). Govee may keep reporting the old switch value after a component action, and the active scene is not reported. Use **On**, **Off**, or **Leave as is** when you need a predictable restore independent of Govee's readback. **Act only when the light is on** checks Govee's whole-device power for cloud rules.
 
 ## How it works
 
 The plugin listens for Jellyfin playback events and reads the active sessions. A session counts as playing when it has a current media item and is not paused. Each session is matched against the rules' Jellyfin user and optional Jellyfin device id.
+
+Rules are re-evaluated on playback events and at least every two seconds, which also applies time-window boundaries.
 
 The lighting is controlled with Govee's LAN protocol:
 
@@ -219,7 +230,7 @@ The lighting is controlled with Govee's LAN protocol:
 
 Govee devices only answer `devStatus` for a limited time after a LAN scan. Before a state query, the plugin automatically sends a scan when the previous scan is older than about 10 seconds. This keeps **Act only when the light is on** and state restoration working.
 
-When a rule first becomes active for a device, the plugin asks for its state and saves the previous power state, brightness, and color/temperature when available. It then applies the rule's action. Brightness changes are sent as a series of commands; color, scene, and power commands are sent directly. When no matching rule remains, the plugin restores the saved state. When brightness is set or restored, the final value is sent twice because UDP has no acknowledgements.
+When a rule first becomes active for a device, the plugin asks for its state and saves the previous power state, brightness, and color/temperature when available. It then applies the rule's action. Brightness changes are sent as a series of commands; color, color temperature, scene, and power commands are sent directly. When no matching rule remains, the plugin restores the saved state. When brightness is set or restored, the final value is sent twice because UDP has no acknowledgements.
 
 The Govee LAN API cannot read the active scene. Restoration therefore uses the saved color and brightness, not the scene itself. The H1310 also does not reliably report its current RGB color over LAN: sending a color works, but `devStatus` may continue to report the previous color temperature. A previously colored state may therefore not be restored exactly on that model.
 
@@ -254,7 +265,7 @@ Another program on the server is using port 4002, for example another Govee inte
 
 - Check the IP address.
 - Check that LAN Control is enabled.
-- The plugin automatically sends a scan before state queries, so a recent scan is not required from you. If a device still does not answer `devStatus`, it may be controlled even though its state cannot be read. Dim, Color and Scene then use the rule's **Restore to (%)** value as the brightness fallback; Turn off is skipped.
+- The plugin automatically sends a scan before state queries, so a recent scan is not required from you. If a device still does not answer `devStatus`, it may be controlled even though its state cannot be read. Dim, Color, Color temperature and Scene then use the rule's **Restore to (%)** value as the brightness fallback; Turn off is skipped.
 
 ### A local scene has no effect
 
@@ -296,15 +307,17 @@ When Jellyfin is shut down gracefully, the plugin restores changed lights for bo
 ## Limitations
 
 - **LAN controls the whole light.** Over LAN the plugin cannot select the H1310's separate main light, background ring, fan, or per-zone brightness and color. In this plugin those H1310 component switches and Govee Home scenes are available only through optional cloud mode, and only when Govee advertises the action for the device. Segment control on other models is not implemented.
-- **Cloud capabilities depend on Govee's API.** The plugin offers only the scene and separate switch actions Govee reports. It does not offer per-zone brightness/color, fan speed, reverse airflow, segment control, DIY scenes, or snapshots. The plugin does not subscribe to Govee's MQTT events; it reads `device/state`.
+- **Cloud capabilities depend on Govee's API.** The plugin offers only the scene, color-temperature, and separate switch actions Govee reports. It does not offer per-zone brightness, color or color temperature, fan speed, reverse airflow, segment control, DIY scenes, or snapshots. The plugin does not subscribe to Govee's MQTT events; it reads `device/state`.
 - **Cloud state readback may lag or be stale.** Govee may keep reporting a component's old switch value after a command (observed on H1310), and it does not report the active Govee Home scene. Restoration uses the state read when the rule started; if a value is missing, **Previous state (fallback: opposite)** uses the opposite of the action. Use **On**, **Off**, or **Leave as is** when you need a predictable restore.
 - **Cloud scene restoration is approximate.** A **Govee Home scene** rule restores Govee's reported whole-device power, brightness, and color temperature (or RGB), not the active scene itself, which Govee does not expose.
-- **Cloud and LAN rules are independent.** If both target the same physical light they are not coordinated and may override each other. Cloud scene and cloud component power targets are also independent.
+- **Color temperature is global and model-dependent.** LAN and cloud color-temperature actions set Govee's global white color temperature, not a per-zone temperature. The editor accepts 1000–10000 K; the device or Govee may clamp or reject values outside the model's supported range. Cloud color temperature is offered only when Govee advertises `colorTemperatureK`, changes only color temperature, and restores the reported color and power state rather than brightness.
+- **Time windows follow the Jellyfin server's clock.** Windows use the server's local time; changing the server's time zone or clock changes when rules run. Rules are rechecked about every two seconds, so activation or restoration at a boundary can take a few seconds.
+- **Cloud and LAN rules are independent.** If both target the same physical light they are not coordinated and may override each other. Cloud scene, cloud color temperature and cloud component power targets are also independent.
 - **API key handling.** Cloud mode requires a Govee Developer API key, stored in plaintext in Jellyfin's plugin configuration XML. It is sent only to Govee's official API and is not logged by the plugin, but anyone with access to the server's configuration can read it.
 - **Local scenes are experimental.** Only known local scene sets for some models (H1310, H612A, H6004) are offered over LAN. Full Govee Home scenes are available only in optional cloud mode, and only for compatible cloud devices. The active scene cannot be read over LAN, so LAN restoration is approximate. Not every firmware honors local scene commands.
 - **LAN state readback varies by model.** Some devices do not answer `devStatus`; the H1310 does not reliably report its current RGB color over LAN. Previous color and power restoration relies on the reported state and may fall back to the last reported color temperature or **Restore to (%)** brightness.
 - **LAN power commands on combined devices.** On the H1310 and similar ceiling fans, the LAN power command may affect the whole fixture, not just the light. Test **Turn off** before relying on it. Fan speed and the two separate light sections are not controlled over LAN.
-- **Rules on an off light.** If **Act only when the light is on** is disabled, LAN Dim/Color/Scene and cloud actions can turn an off light on. The plugin restores it when playback pauses or stops, but the previous color/brightness may not be fully restored in that case. For cloud rules the check uses Govee's whole-device power, which on H1310-style fixtures may not mean the specific light component is lit.
+- **Rules on an off light.** If **Act only when the light is on** is disabled, LAN Dim/Color/Color temperature/Scene and cloud actions can turn an off light on. The plugin restores it when playback pauses or stops, but the previous color/brightness may not be fully restored in that case. For cloud rules the check uses Govee's whole-device power, which on H1310-style fixtures may not mean the specific light component is lit.
 - The Govee LAN API and Govee Cloud API both have rate/transport limits. LAN uses UDP without delivery guarantees; rare lost commands may occur. Govee Cloud is subject to Govee's published API rate limits and availability.
 - Devices without the LAN API cannot be controlled over LAN.
 - The plugin is for Jellyfin 12.x. It cannot be loaded in Jellyfin 10.11 or older.
@@ -370,7 +383,7 @@ This project is licensed under the **GNU General Public License v3.0 only** (`GP
 
 **Dansk** | [English](#govee-lights-for-jellyfin-server-12)
 
-Et Jellyfin-plugin, der styrer Govee-lys, mens en valgt bruger – og eventuelt en bestemt Jellyfin-enhed – afspiller. Hver regel kan bruge den lokale **Govee LAN API (UDP)** eller valgfrie **Govee Cloud**-handlinger. LAN er standard og kræver ingen cloud-konto eller API-nøgle: regler kan dæmpe, sætte farve, bruge en lokalt understøttet scene eller slukke enheden, og den tidligere tilstand gendannes, når brugeren pauser eller stopper. En valgfri Govee Developer API-nøgle tilføjer cloud-kun handlinger til kompatible enheder: separat strøm til hovedlys og baggrundsring (top/bund), blæserstrøm og Govee Home-scener.
+Et Jellyfin-plugin, der styrer Govee-lys, mens en valgt bruger – og eventuelt en bestemt Jellyfin-enhed – afspiller. Hver regel kan bruge den lokale **Govee LAN API (UDP)** eller valgfrie **Govee Cloud**-handlinger og kan begrænses til et tidsrum på dagen. LAN er standard og kræver ingen cloud-konto eller API-nøgle: regler kan dæmpe, sætte farve eller farvetemperatur, bruge en lokalt understøttet scene eller slukke enheden, og den tidligere tilstand gendannes, når brugeren sætter på pause eller stopper. En valgfri Govee Developer API-nøgle tilføjer cloud-handlinger til kompatible enheder: separat strøm til hovedlys og baggrundsring (top/bund), blæserstrøm, Govee Home-scener og farvetemperatur.
 
 Al LAN-trafik går direkte til enhederne på dit lokale netværk. Cloud-handlinger bruger kun Govees officielle Developer API, og API-nøglen sendes kun til den API. Nøglen gemmes i Jellyfins plugin-konfiguration. Se [Govee Cloud (valgfrit)](#govee-cloud-valgfrit) og [Begrænsninger](#begrænsninger).
 
@@ -382,17 +395,18 @@ Konfigurationssiden findes på **dansk** og **engelsk** og følger Jellyfins spr
 
 - **LAN som standard uden cloud-konto eller API-nøgle.** Vælg Jellyfin-bruger, valgfri Jellyfin-klient (f.eks. **Soveværelse › Wholphin 1.1.2…**) og en Govee-enhed fundet via LAN-scan eller indtastet manuelt med IP-adresse.
 - Begræns en regel til én Jellyfin-enhed, så kun afspilning fra f.eks. soveværelsets Wholphin-klient påvirker lyset.
-- LAN-handlinger pr. regel: **Dæmp lysstyrke**, **Sæt farve**, **Brug lokal scene**, **Sluk**.
-- Dæmp til en valgt lysstyrke under afspilning, eller anvend en RGB-farve ved den lysstyrke.
+- LAN-handlinger pr. regel: **Dæmp lysstyrke**, **Sæt farve**, **Sæt farvetemperatur**, **Brug lokal scene**, **Sluk**.
+- Dæmp til en valgt lysstyrke under afspilning, anvend en RGB-farve ved den lysstyrke, eller sæt en farvetemperatur (Kelvin) ved den lysstyrke.
+- Begræns eventuelt en regel til et tidsrum på dagen, f.eks. **13.00–22.00**. Tidsrum bruger Jellyfin-serverens lokale tid, understøtter tidsrum hen over midnat og aktiverer/gendanner automatisk ved grænserne.
 - Aktivér en lokalt understøttet scene. Lokal sceneunderstøttelse er eksperimentel og afhænger af enheden og firmwaren.
 - Sluk en LAN-styret enhed under afspilning; den tidligere strømtilstand gendannes, når afspilningen pauses eller stopper.
-- Gendan den tidligere lysstyrke og, for avancerede LAN-handlinger, den tidligere farve eller strømtilstand, når den kan aflæses.
+- Gendan den tidligere lysstyrke og, for avancerede LAN-handlinger, den tidligere farve, farvetemperatur eller strømtilstand, når den kan aflæses.
 - Blød lysstyrkedæmpning og gendannelse via en række LAN-kommandoer.
 - Kort forsinkelse før gendannelse undgår flimmer ved pause → afspil eller næste afsnit.
 - Flere regler pr. bruger og flere brugere pr. lys. Lyset gendannes først, når ingen af de matchende regler er aktive. Konflikter mellem handlinger afgøres med faste prioriteter, beskrevet under [Regler](#regler).
 - **Valgfri Govee Cloud-tilstand.** Tilføj en Govee Developer API-nøgle for at vælge kompatible cloud-enheder fra din Govee-konto og kun tilbyde de funktioner, hver enhed rapporterer.
-- Cloud-handlinger pr. regel: en **Govee Home-scene** eller strøm til/fra for **hovedlys**, **baggrundsring** og **blæser**.
-- Cloud-gendannelse pr. regel: **Tidligere tilstand (fallback: modsat)**, **Tændt**, **Slukket** eller **Lad være** for cloud-strømhandlinger. Cloud-scener gendanner Govees rapporterede strøm, lysstyrke og farve, når det er muligt.
+- Cloud-handlinger pr. regel: en **Govee Home-scene**, **farvetemperatur** eller strøm til/fra for **hovedlys**, **baggrundsring** og **blæser**.
+- Cloud-gendannelse pr. regel: **Tidligere tilstand (fallback: modsat)**, **Tændt**, **Slukket** eller **Lad være** for cloud-strømhandlinger. Cloud-scener gendanner Govees rapporterede strøm, lysstyrke og farve, når det er muligt. Cloud-farvetemperatur ændrer kun farvetemperaturen og gendanner den rapporterede farve og strømtilstand.
 - Opdatér cloud-enheder, test en cloud-enheds rapporterede tilstand, og se tydelige fejlmeddelelser. Plugin'et venter og prøver igen, når Govee rapporterer rate limits.
 - **Test enhed** viser, om en LAN-enhed svarer og er tændt, eller den cloud-rapporterede tilstand for en cloud-enhed.
 - Konfigurationsside på dansk og engelsk, som følger Jellyfins sprogvalg.
@@ -433,7 +447,7 @@ Kun nødvendigt, hvis du vil bruge cloud-handlinger. LAN-regler virker fortsat u
    ```
 
 3. Gem, og åbn fanen **Catalog**. **Govee Lights** vises under **General** med sit eget billede.
-4. Installer version `1.2.0.0`, og genstart Jellyfin, når du bliver bedt om det.
+4. Installer version `1.3.0.0`, og genstart Jellyfin, når du bliver bedt om det.
 
 Repository-filerne ligger i det offentlige GitHub-repository [JonathanNet/jellyfin-plugin-govee-lights](https://github.com/JonathanNet/jellyfin-plugin-govee-lights). Jellyfin skal kunne nå `raw.githubusercontent.com`.
 
@@ -444,7 +458,7 @@ Repository-filerne ligger i det offentlige GitHub-repository [JonathanNet/jellyf
    - Windows (installer): `C:\ProgramData\Jellyfin\Server\plugins\`
    - Linux (pakke): `/var/lib/jellyfin/plugins/`
    - Docker: `/config/plugins/`
-3. Opret mappen `plugins/Govee Lights`, hvis den ikke findes, og udpak **indholdet** af `Jellyfin.Plugin.GoveeLights_1.2.0.0.zip` i mappen, så stien bliver:
+3. Opret mappen `plugins/Govee Lights`, hvis den ikke findes, og udpak **indholdet** af `Jellyfin.Plugin.GoveeLights_1.3.0.0.zip` i mappen, så stien bliver:
 
    ```text
    plugins/Govee Lights/Jellyfin.Plugin.GoveeLights.dll
@@ -483,12 +497,13 @@ Den byggede DLL ligger herefter i `src/Jellyfin.Plugin.GoveeLights/bin/Release/n
    - Vælg **Jellyfin-bruger**.
    - Vælg eventuelt **Jellyfin-enhed (valgfri)**. Vælg f.eks. `Soveværelse › Wholphin 1.1.2-0-gc530f5c5` for kun at reagere på den klient. Lad den stå på **Alle Jellyfin-enheder (ingen begrænsning)** for at reagere på alle brugerens enheder.
    - Vælg **Govee-enhed**. LAN-enheder står under **Lokalt netværk**; cloud-enheder under **Govee Cloud**, vist som `Govee Home-navn · model · Govee Cloud`.
-   - Fold **Avanceret: handling, farve, scene og strøm** ud, og vælg en **Avanceret handling**:
-     - LAN-handlinger: **Dæmp lysstyrke**, **Sæt farve**, **Brug lokal scene**, **Sluk**.
-     - Cloud-handlinger: **Govee Home-scene**, **Hovedlys: sluk/tænd**, **Baggrundsring: sluk/tænd**, **Blæser: sluk/tænd**. Kun handlinger, som den pågældende enhed tilbyder, vises.
-     - **Hovedlys**, **Baggrundsring** og **Blæser** er separate strøm-til/fra-kontakter; de tænder/slukker komponenten, ikke dens lysstyrke eller farve. **Govee Home-scene** aktiverer en scene fra din Govee-konto.
-   - Til **Dæmp** og **Sæt farve** vælges **Dæmp til (%)**. Til **Sæt farve** vælges farven; til **Brug lokal scene** vælges en lokalt understøttet scene. Til cloud-strømhandlinger vælges **Gendan efter afspilning**; til en cloud-**Govee Home-scene** vælges en scene. Til enhver scene er **Gendan til (%)** fallback-lysstyrken.
-   - Til LAN Dæmp og Sæt farve er **Dæmp til (%)** lysstyrken under afspilning (standard 20 %). **Gendan til (%)** er fallback-lysstyrken (standard 100 %).
+   - Fold **Avanceret: handling, farve, farvetemperatur, scene og strøm** ud, og vælg en **Avanceret handling**:
+     - LAN-handlinger: **Dæmp lysstyrke**, **Sæt farve**, **Sæt farvetemperatur**, **Brug lokal scene**, **Sluk**.
+     - Cloud-handlinger: **Govee Home-scene**, **Farvetemperatur**, **Hovedlys: sluk/tænd**, **Baggrundsring: sluk/tænd**, **Blæser: sluk/tænd**. Kun handlinger, som den pågældende enhed tilbyder, vises.
+     - **Hovedlys**, **Baggrundsring** og **Blæser** er separate strøm-til/fra-kontakter; de tænder/slukker komponenten, ikke dens lysstyrke eller farve. **Govee Home-scene** aktiverer en scene fra din Govee-konto. **Farvetemperatur** vises kun, når Govee rapporterer farvetemperaturunderstøttelse for enheden; den ændrer kun farvetemperaturen og lader lysstyrken være.
+   - Til **Dæmp**, **Sæt farve** og **Sæt farvetemperatur** vælges **Dæmp til (%)**. Til **Sæt farve** vælges farven; til **Sæt farvetemperatur** indtastes en Kelvin-værdi fra 1000 til 10000; til **Brug lokal scene** vælges en lokalt understøttet scene. Til cloud-strømhandlinger vælges **Gendan efter afspilning**; til en cloud-**Govee Home-scene** vælges en scene. Til LAN-regler og cloud-scener er **Gendan til (%)** fallback-lysstyrken.
+   - Til LAN Dæmp, Sæt farve og Sæt farvetemperatur er **Dæmp til (%)** lysstyrken under afspilning (standard 20 %). **Gendan til (%)** er fallback-lysstyrken (standard 100 %).
+   - Slå eventuelt **Kun i et tidsrum** til, og indtast **Aktiv fra** og **Aktiv til**. Tiderne bruger serverens lokale 24-timers ur. Starttiden er inkluderet, sluttiden er ekskluderet, en starttid efter sluttiden spænder over midnat, og ens tider betyder hele dagen.
    - Lad **Regel aktiv** være slået til.
 7. Tryk på **Test enhed** for at kontrollere forbindelsen. Den ændrer ikke lyset eller blæseren. For en LAN-enhed viser den, om enheden svarer; for en cloud-enhed viser den Govees rapporterede online-tilstand, enhedens samlede strøm og lysstyrke. Cloud-testresultater kan afspejle en forsinket tilstand.
 8. Tryk på **Gem**.
@@ -503,11 +518,12 @@ Cloud-tilstand er valgfri. Den bruger kun Govees officielle Developer API på `h
 
 - **API-nøgle.** Ansøg i Govee Home (**Profil → Indstillinger → Apply for API Key**). Govee sender nøglen på e-mail til den adresse, der er registreret på din Govee-konto. Hver konto har én gyldig nøgle ad gangen; en ny ansøgning ugyldiggør den forrige. Indsæt den aktuelle nøgle i **Govee Developer API-nøgle**, og tryk **Gem**. Gem en ændret nøgle, før du bruger **Opdater cloud-enheder**.
 - **Lagring og privatliv.** Nøglen gemmes i ren tekst i Jellyfins plugin-konfigurations-XML på serveren og sendes kun til Govees officielle API. Den skrives ikke til Jellyfins logs. Beskyt adgangen til Jellyfin-serveren og dens konfigurationsfiler. En test-only base-URL-tilsidesættelse til udvikling er beskrevet under [Udvikling](#udvikling).
-- **Kompatible enheder.** Efter Gem spørger siden Govee om kontoens enheder og viser kun dem, der tilbyder mindst én understøttet handling. Handlingerne i regeleditoren afhænger af den valgte enheds funktioner. **Opdater cloud-enheder** omgår enhedscachen og indlæser listen og scenerne igen.
+- **Kompatible enheder.** Efter Gem spørger siden Govee om kontoens enheder og viser kun dem, der tilbyder mindst én understøttet handling (strøm, scener eller farvetemperatur). Handlingerne i regeleditoren afhænger af den valgte enheds funktioner. **Opdater cloud-enheder** omgår enhedscachen og indlæser listen og scenerne igen.
 - **Tilgængelige cloud-handlinger (pr. regel):**
   - **Govee Home-scene** – aktiverer en scene, som Govee returnerer for den enhed. Plugin'et sammenlægger statiske scener fra enhedslisten med dynamiske scener fra Govees scene-endpoint og fjerner dubletter med samme type, instans og værdi.
+  - **Farvetemperatur** – sætter Govees globale `colorTemperatureK`, når enheden tilbyder den. Plugin'et aflæser og gemmer enhedens rapporterede strøm, farvetemperatur og RGB-farve, før handlingen anvendes. Ved pause/stop gendannes den rapporterede strøm og farve (den rapporterede farvetemperatur eller RGB, hvis ingen temperatur rapporteres). Lysstyrken ændres ikke.
   - **Hovedlys: sluk/tænd**, **Baggrundsring: sluk/tænd**, **Blæser: sluk/tænd** – sætter strømmen for den separate komponent, når enheden tilbyder den tilsvarende kontakt.
-- **Ikke tilbudt i cloud-tilstand af dette plugin:** lysstyrke eller farve pr. zone, blæserhastighed, omvendt luftretning, segmentstyring, DIY-scener og snapshots.
+- **Ikke tilbudt i cloud-tilstand af dette plugin:** lysstyrke, farve eller farvetemperatur pr. zone, blæserhastighed, omvendt luftretning, segmentstyring, DIY-scener og snapshots.
 - **Caching og rate limits.** Enhedslister og scener caches i cirka 5 minutter, og statusaflæsning i 2 sekunder. Plugin'et overholder mindst 550 ms mellem kontrolkommandoer pr. enhed og venter, når Govee rapporterer rate limits, med `Retry-After` når den udsendes. Se Govees offentliggjorte rate limits.
 
 **Govees statusaflæsning kan være forsinket eller forældet.** I test med en H1310 tændte og slukkede hovedlyskontakten fysisk lyset, mens `device/state` i mange sekunder blev ved med at rapportere den gamle hovedlysværdi og stadig var forældet umiddelbart efter gendannelse; Govees rapporterede strøm, lysstyrke og farve indhentede senere. Govee rapporterer ikke den aktive Govee Home-scene. Derfor:
@@ -515,6 +531,7 @@ Cloud-tilstand er valgfri. Den bruger kun Govees officielle Developer API på `h
 - Plugin'et gendanner den tilstand, det læste, da reglen blev aktiv – ikke en aflæsning efter handlingen. Hvis starttilstanden for en komponent mangler, gendanner **Tidligere tilstand (fallback: modsat)** det modsatte af den anvendte handling. Vælg **Tændt**, **Slukket** eller **Lad være** under **Gendan efter afspilning** for en forudsigelig gendannelse, der ikke afhænger af Govees statusaflæsning.
 - **Handl kun, når lyset er tændt** for cloud-regler bruger Govees strømtilstand for hele enheden. På H1310-lignende armaturer kan det betyde, at armaturet har strøm – ikke at hovedlyset eller baggrundsringen er tændt – så komponentregler kan stadig køre, selv om komponenten er slukket.
 - Vent, til Govees status har indhentet, før **Test enhed** eller Govee Home bruges som autoritativ kontrol lige efter en cloud-regel.
+- Cloud-farvetemperatur vises kun, når Govee rapporterer funktionen `colorTemperatureK`. Handlingen ændrer kun farvetemperaturen; lysstyrken forbliver som den er. Brugerfladen accepterer 1000–10000 K, men Govee eller enheden kan begrænse eller afvise værdier uden for modellens understøttede område.
 
 ### Indstillinger
 
@@ -523,14 +540,16 @@ Cloud-tilstand er valgfri. Den bruger kun Govees officielle Developer API på `h
 | **Aktivér Govee Lights** | Slår alle LAN- og cloud-regler til/fra. Slås den fra, mens en regel har ændret et lys, gendanner plugin'et det. |
 | **Overgangstid (ms)** | Overgangstid for LAN-lysstyrkeændringer og gendannelse. `0` er øjeblikkeligt. Anbefalet: `800`. Cloud-handlinger har ingen overgang. |
 | **Forsinkelse før gendannelse (ms)** | Ventetid efter pause/stop, før LAN- eller cloud-tilstanden gendannes. Undgår flimmer ved næste afsnit. Anbefalet: `750`. |
-| **Handl kun, når lyset er tændt** | Springer en regel over, mens enheden rapporterer slukket. For LAN bruges LAN-tilstanden; for cloud bruges Govees strømtilstand for hele enheden. Når den er slået fra, anvendes LAN Dæmp/Sæt farve/Scene og cloud-handlinger, også selv om enheden rapporterer slukket, og kan tænde den. En LAN-enhed, der ikke svarer på statusforespørgsler, styres alligevel, undtagen **Sluk**, som kræver en kendt tændt tilstand. På H1310-lignende armaturer kan Govees strømtilstand for hele enheden betyde, at armaturet har strøm, ikke at en bestemt lyszone er tændt. |
-| **Gendan den tidligere lysstyrke** | Gendanner lysstyrken fra før reglen ved pause/stop, for LAN- og cloud-scener. For LAN Sæt farve og Scene gendannes den tidligere farve også, når den kan aflæses; LAN Sluk gendanner den tidligere strømtilstand. Cloud-scener gendanner Govees rapporterede strøm, lysstyrke og farvetemperatur eller RGB, når de findes; selve den aktive scene gendannes ikke. Hvis lysstyrken ikke kan aflæses, bruges reglens **Gendan til (%)**. |
+| **Handl kun, når lyset er tændt** | Springer en regel over, mens enheden rapporterer slukket. For LAN bruges LAN-tilstanden; for cloud bruges Govees strømtilstand for hele enheden. Når den er slået fra, anvendes LAN Dæmp/Sæt farve/Sæt farvetemperatur/Scene og cloud-handlinger, også selv om enheden rapporterer slukket, og kan tænde den. En LAN-enhed, der ikke svarer på statusforespørgsler, styres alligevel, undtagen **Sluk**, som kræver en kendt tændt tilstand. På H1310-lignende armaturer kan Govees strømtilstand for hele enheden betyde, at armaturet har strøm, ikke at en bestemt lyszone er tændt. |
+| **Gendan den tidligere lysstyrke** | Gendanner lysstyrken fra før reglen ved pause/stop for LAN-regler og cloud-scener. For LAN Sæt farve, Sæt farvetemperatur og Scene gendannes den tidligere farve/farvetemperatur også, når den kan aflæses; LAN Sluk gendanner den tidligere strømtilstand. Cloud-scener gendanner Govees rapporterede strøm, lysstyrke og farvetemperatur eller RGB, når de findes; selve den aktive scene gendannes ikke. Cloud-farvetemperatur gendanner den rapporterede farve og strømtilstand og ændrer ikke lysstyrken. Hvis lysstyrken ikke kan aflæses for en LAN-regel eller cloud-scene, bruges reglens **Gendan til (%)**. |
 | **Govee Developer API-nøgle** | Valgfri nøgle til cloud-regler. Gemmes i Jellyfins plugin-konfiguration og sendes kun til Govees officielle API. |
 | **Opdater cloud-enheder** | Indlæser kompatible cloud-enheder og deres scener for den gemte API-nøgle. Gem en ændret nøgle først. |
 
 ### Regler
 
 Hver regel binder én Jellyfin-bruger (og eventuelt én Jellyfin-klient) til én Govee-enhed via LAN eller Govee Cloud. LAN- og cloud-regler kører i separate services og koordineres ikke med hinanden.
+
+Hver regel kan valgfrit begrænses til et tidsrum på dagen. Tidsrummet vurderes efter Jellyfin-serverens lokale tid. Starttiden er inkluderet, og sluttiden er ekskluderet; en starttid efter sluttiden spænder over midnat (f.eks. 22.00–06.00), og ens start- og sluttid betyder hele dagen. Uden for tidsrummet er reglen inaktiv, så den tilstand, den har anvendt, gendannes; den bliver automatisk aktiv igen, når tidsrummet åbner, hvis afspilningen stadig kører. Plugin'et kontrollerer reglerne cirka hvert andet sekund, så en grænse kan tage nogle sekunder at slå igennem.
 
 Reglen reagerer kun, når både brugeren og – hvis valgt – Jellyfin-enheden matcher en aktiv afspilning, der ikke er sat på pause. Afspiller den samme bruger på en anden klient, ændres lyset ikke af den regel.
 
@@ -540,15 +559,16 @@ En **LAN-regel** bruger en enhed under **Lokalt netværk** og reagerer, mens bru
 
 - **Dæmp lysstyrke** dæmper til **Dæmp til (%)**.
 - **Sæt farve** anvender den valgte RGB-farve ved **Dæmp til (%)**.
+- **Sæt farvetemperatur** anvender den valgte Kelvin-værdi ved **Dæmp til (%)**. Brugerfladen accepterer 1000–10000 K; Govee eller enheden kan begrænse eller afvise værdier uden for modellens understøttede område.
 - **Brug lokal scene** aktiverer den valgte lokalt understøttede scene. Scenen styrer sin egen lysstyrke.
 - **Sluk** slukker enheden, mens reglen er aktiv; den tidligere strømtilstand gendannes ved pause eller stop.
 
-**Dæmp til (%)** bruges af Dæmp og Sæt farve. **Gendan til (%)** er fallback-lysstyrken, hvis den tidligere lysstyrke ikke kan aflæses. **Regel aktiv** kan slås fra uden at slette reglen.
+**Dæmp til (%)** bruges af Dæmp, Sæt farve og Sæt farvetemperatur. **Gendan til (%)** er fallback-lysstyrken, hvis den tidligere lysstyrke ikke kan aflæses. **Regel aktiv** kan slås fra uden at slette reglen.
 
 Når flere LAN-regler rammer samme enhed og matcher samtidig:
 
-1. **Sluk** vinder over **Brug lokal scene**, som vinder over **Sæt farve**, som vinder over **Dæmp lysstyrke**.
-2. Inden for Dæmp og Sæt farve vinder den laveste **Dæmp til (%)**-værdi.
+1. **Sluk** vinder over **Brug lokal scene**, som vinder over **Sæt farve**, som vinder over **Sæt farvetemperatur**, som vinder over **Dæmp lysstyrke**.
+2. Inden for Sæt farve, Sæt farvetemperatur og Dæmp lysstyrke vinder den laveste **Dæmp til (%)**-værdi.
 3. Inden for Scene og Sluk vinder den første matchende regel i listen.
 
 LAN-tilstanden gendannes først, når ingen af de matchende LAN-regler er aktive.
@@ -563,19 +583,23 @@ En **cloud-regel** bruger en enhed under **Govee Cloud** og kræver en Govee Dev
   - **Tidligere tilstand (fallback: modsat)** gendanner den komponenttilstand, Govee rapporterede, da reglen blev anvendt. Hvis komponentens tilstand ikke blev rapporteret, gendannes det modsatte af den anvendte handling.
   - **Tændt** og **Slukket** gendanner altid til den tilstand. **Lad være** sender ingen gendannelse for målet.
 - **Govee Home-scene** aktiverer den valgte scene. Før aktivering gemmer plugin'et Govees rapporterede strøm, lysstyrke, farvetemperatur og RGB-farve for hele enheden. Ved pause/stop gendannes strømmen til den rapporterede tilstand, farvetemperaturen bruges (eller RGB, hvis ingen temperatur rapporteres), og den rapporterede lysstyrke gendannes, når **Gendan den tidligere lysstyrke** er slået til; ellers bruges reglens **Gendan til (%)**. Govee rapporterer ikke den aktive scene, så selve scenen gendannes ikke.
+- **Farvetemperatur** sætter Govees globale farvetemperatur i Kelvin. Handlingen tilbydes kun, når enheden tilbyder farvetemperaturunderstøttelse. Den ændrer ikke lysstyrken. Før anvendelse gemmer plugin'et enhedens rapporterede strøm, farvetemperatur og RGB-farve. Ved pause/stop gendannes den rapporterede strøm og farve (den rapporterede farvetemperatur eller RGB, hvis ingen temperatur rapporteres), eller enheden returneres til slukket, hvis den var slukket ved regelstart.
 
 Når flere cloud-regler rammer samme enhed og matcher samtidig:
 
 1. For hver enhed og hver strømkomponent: Hvis en aktiv regel har en **sluk**-handling for komponenten, vinder sluk; ellers bruges den første aktive **tænd**-handling i listen. Den valgte regels **Gendan efter afspilning** gælder. Forskellige komponenter styres uafhængigt.
 2. Til enhedens scene-slot bruges den første aktive cloud-sceneregel i listen.
-3. Cloud-scene og cloud-strømkomponenter er separate mål og kan anvendes samtidig. Deres kommandoer kan påvirke hinanden (fx ændrer gendannelse af en scene lysstyrke og farve). Undgå at kombinere dem for samme lys, når du har brug for ét forudsigeligt resultat.
-4. Cloud-tilstanden gendannes, når ingen matchende cloud-regel længere er aktiv, når plugin'et deaktiveres, eller når Jellyfin lukkes kontrolleret.
+3. Til enhedens farvetemperatur-slot bruges den første aktive cloud-farvetemperaturregel i listen.
+4. Cloud-scener, cloud-farvetemperatur og cloud-strømkomponenter er separate mål og kan anvendes samtidig. Deres kommandoer kan påvirke hinanden (fx ændrer gendannelse af en scene lysstyrke og farve). Undgå at kombinere dem for samme lys, når du har brug for ét forudsigeligt resultat.
+5. Cloud-tilstanden gendannes, når ingen matchende cloud-regel længere er aktiv, når plugin'et deaktiveres, eller når Jellyfin lukkes kontrolleret.
 
 Govees statusaflæsning kan være forsinket, som beskrevet under [Govee Cloud (valgfrit)](#govee-cloud-valgfrit). Govee kan blive ved med at rapportere den gamle kontaktværdi efter en komponenthandling, og den aktive scene rapporteres ikke. Brug **Tændt**, **Slukket** eller **Lad være**, når du har brug for en forudsigelig gendannelse, der ikke afhænger af Govees statusaflæsning. **Handl kun, når lyset er tændt** kontrollerer Govees strømtilstand for hele enheden for cloud-regler.
 
 ## Sådan virker det
 
 Plugin'et lytter på Jellyfins playback-events og læser de aktive sessioner. En session tæller som afspillende, når den har et aktuelt medie, og den ikke er sat på pause. Hver session sammenholdes med reglernes Jellyfin-bruger og eventuelle Jellyfin-enhed-id.
+
+Reglerne vurderes ved afspilningshændelser og mindst hvert andet sekund, hvilket også anvender tidsrumsgrænser.
 
 Belysningen styres med Govees LAN-protokol:
 
@@ -585,7 +609,7 @@ Belysningen styres med Govees LAN-protokol:
 
 Govee-enheder svarer kun på `devStatus` i en begrænset periode efter et LAN-scan. Før en statusforespørgsel sender plugin'et automatisk et scan, hvis det seneste scan er mere end cirka 10 sekunder gammelt. Det holder **Handl kun, når lyset er tændt** og gendannelse af tilstand kørende.
 
-Når en regel først bliver aktiv for en enhed, spørger plugin'et om dens tilstand og gemmer den tidligere strømtilstand, lysstyrke og farve/temperatur, når de kan aflæses. Derefter anvendes reglens handling. Lysstyrkeændringer sendes som en serie kommandoer; farve-, scene- og strømkommandoer sendes direkte. Når ingen matchende regel er tilbage, gendannes den gemte tilstand. Når lysstyrken sættes eller gendannes, sendes den sidste værdi to gange, fordi UDP ikke har kvitteringer.
+Når en regel først bliver aktiv for en enhed, spørger plugin'et om dens tilstand og gemmer den tidligere strømtilstand, lysstyrke og farve/temperatur, når de kan aflæses. Derefter anvendes reglens handling. Lysstyrkeændringer sendes som en serie kommandoer; farve-, farvetemperatur-, scene- og strømkommandoer sendes direkte. Når ingen matchende regel er tilbage, gendannes den gemte tilstand. Når lysstyrken sættes eller gendannes, sendes den sidste værdi to gange, fordi UDP ikke har kvitteringer.
 
 Govee LAN API kan ikke aflæse den aktive scene. Gendannelse bruger derfor den gemte farve og lysstyrke, ikke selve scenen. H1310 rapporterer heller ikke sin aktuelle RGB-farve pålideligt via LAN: En farvekommando virker, men `devStatus` kan fortsat rapportere den tidligere farvetemperatur. En tidligere farvet tilstand bliver derfor måske ikke gendannet præcist på den model.
 
@@ -662,15 +686,17 @@ Ved en kontrolleret lukning af Jellyfin gendanner plugin'et ændrede lys for bå
 ## Begrænsninger
 
 - **LAN styrer hele lyset.** Over LAN kan plugin'et ikke vælge H1310'ens separate hovedlys, baggrundsring, blæser eller lysstyrke/farve pr. zone. I dette plugin er de H1310-komponentkontakter og Govee Home-scener kun tilgængelige via den valgfrie cloud-tilstand, og kun når Govee tilbyder handlingen for enheden. Segmentstyring på andre modeller er ikke implementeret.
-- **Cloud-funktioner afhænger af Govees API.** Plugin'et tilbyder kun de scene- og separate kontakt-handlinger, Govee rapporterer. Det tilbyder ikke lysstyrke/farve pr. zone, blæserhastighed, omvendt luftretning, segmentstyring, DIY-scener eller snapshots. Plugin'et abonnerer ikke på Govees MQTT-events; det læser `device/state`.
+- **Cloud-funktioner afhænger af Govees API.** Plugin'et tilbyder kun de scene-, farvetemperatur- og separate kontakt-handlinger, Govee rapporterer. Det tilbyder ikke lysstyrke, farve eller farvetemperatur pr. zone, blæserhastighed, omvendt luftretning, segmentstyring, DIY-scener eller snapshots. Plugin'et abonnerer ikke på Govees MQTT-events; det læser `device/state`.
 - **Cloud-statusaflæsning kan halte eller være forældet.** Govee kan blive ved med at rapportere en komponents gamle kontaktværdi efter en kommando (set på H1310), og rapporterer ikke den aktive Govee Home-scene. Gendannelse bruger tilstanden læst ved regelstart; hvis en værdi mangler, bruger **Tidligere tilstand (fallback: modsat)** det modsatte af handlingen. Brug **Tændt**, **Slukket** eller **Lad være**, når du har brug for en forudsigelig gendannelse.
 - **Cloud-scenegendannelse er tilnærmet.** En **Govee Home-scene**-regel gendanner Govees rapporterede strøm, lysstyrke og farvetemperatur (eller RGB) for hele enheden, ikke selve den aktive scene, som Govee ikke rapporterer.
-- **Cloud- og LAN-regler er uafhængige.** Hvis begge rammer samme fysiske lys, koordineres de ikke og kan overskrive hinanden. Cloud-scene og cloud-komponentstrøm er også uafhængige mål.
+- **Farvetemperatur er global og modelafhængig.** LAN- og cloud-farvetemperaturhandlinger sætter Govees globale hvide farvetemperatur, ikke en temperatur pr. zone. Editoren accepterer 1000–10000 K; enheden eller Govee kan begrænse eller afvise værdier uden for modellens understøttede område. Cloud-farvetemperatur tilbydes kun, når Govee rapporterer `colorTemperatureK`, ændrer kun farvetemperaturen og gendanner den rapporterede farve og strømtilstand, ikke lysstyrken.
+- **Tidsrum følger Jellyfin-serverens ur.** Tidsrum bruger serverens lokale tid; ændres serverens tidszone eller ur, ændres reglernes køretid. Reglerne kontrolleres cirka hvert andet sekund, så aktivering eller gendannelse ved en grænse kan tage nogle sekunder.
+- **Cloud- og LAN-regler er uafhængige.** Hvis begge rammer samme fysiske lys, koordineres de ikke og kan overskrive hinanden. Cloud-scene, cloud-farvetemperatur og cloud-komponentstrøm er også uafhængige mål.
 - **API-nøglehåndtering.** Cloud-tilstand kræver en Govee Developer API-nøgle, som gemmes i ren tekst i Jellyfins plugin-konfigurations-XML. Den sendes kun til Govees officielle API og logges ikke af plugin'et, men alle med adgang til serverens konfiguration kan læse den.
 - **Lokale scener er eksperimentelle.** Kun kendte lokale scenesæt til nogle modeller (H1310, H612A, H6004) tilbydes via LAN. Hele Govee Home-scener er kun tilgængelige i den valgfrie cloud-tilstand og kun for kompatible cloud-enheder. Den aktive scene kan ikke aflæses via LAN, så LAN-gendannelse er tilnærmet. Ikke al firmware respekterer lokale scenekommandoer.
 - **LAN-statusaflæsning varierer efter model.** Nogle enheder svarer ikke på `devStatus`; H1310 rapporterer ikke sin aktuelle RGB-farve pålideligt via LAN. Gendannelse af tidligere farve og strøm afhænger af den rapporterede tilstand og kan falde tilbage til sidste rapporterede farvetemperatur eller **Gendan til (%)**.
 - **LAN-strømkommandoer på kombinationsenheder.** På H1310 og lignende loftblæsere kan LAN-strømkommandoen påvirke hele armaturet, ikke kun lyset. Test **Sluk**, før du bruger det. Blæserhastighed og de to separate lystilstande styres ikke via LAN.
-- **Regler på et slukket lys.** Hvis **Handl kun, når lyset er tændt** er slået fra, kan LAN Dæmp/Sæt farve/Scene og cloud-handlinger tænde et slukket lys. Plugin'et gendanner det, når afspilningen pauses eller stopper, men den tidligere farve/lysstyrke bliver muligvis ikke fuldt gendannet i det tilfælde. For cloud-regler bruges Govees strømtilstand for hele enheden, som på H1310-lignende armaturer ikke nødvendigvis betyder, at den bestemte lyskomponent er tændt.
+- **Regler på et slukket lys.** Hvis **Handl kun, når lyset er tændt** er slået fra, kan LAN Dæmp/Sæt farve/Sæt farvetemperatur/Scene og cloud-handlinger tænde et slukket lys. Plugin'et gendanner det, når afspilningen sættes på pause eller stoppes, men den tidligere farve/lysstyrke bliver muligvis ikke fuldt gendannet i det tilfælde. For cloud-regler bruges Govees strømtilstand for hele enheden, som på H1310-lignende armaturer ikke nødvendigvis betyder, at den bestemte lyskomponent er tændt.
 - Govee LAN API og Govee Cloud API har begge rate-/transportbegrænsninger. LAN bruger UDP uden leveringsgaranti; sjældne tabte kommandoer kan forekomme. Govee Cloud er underlagt Govees offentliggjorte API-rate limits og tilgængelighed.
 - Enheder uden LAN API kan ikke styres via LAN.
 - Plugin'et er til Jellyfin 12.x. Det kan ikke indlæses i Jellyfin 10.11 eller ældre.

@@ -114,6 +114,7 @@ public sealed class GoveeCloudPlaybackService : BackgroundService
         var enabled = config.Enabled;
         var apiKey = config.CloudApiKey?.Trim();
         var hasApiKey = !string.IsNullOrWhiteSpace(apiKey);
+        var localNow = DateTimeOffset.Now;
 
         var activeGroups = new Dictionary<string, List<CloudMappingAction>>(StringComparer.OrdinalIgnoreCase);
 
@@ -128,6 +129,7 @@ public sealed class GoveeCloudPlaybackService : BackgroundService
                     || userId == Guid.Empty
                     || !TryCreateMappingAction(mapping, out var action)
                     || action is null
+                    || !RuleSchedule.IsActive(mapping, localNow)
                     || !activeSessions.Any(session =>
                         session.UserIds.Contains(userId) && MatchesDevice(mapping, session)))
                 {
@@ -342,6 +344,23 @@ public sealed class GoveeCloudPlaybackService : BackgroundService
                 state.Target.DeviceId,
                 desired.PowerOn ? "on" : "off");
         }
+        else if (desired.Kind == CloudActionKind.ColorTemperature)
+        {
+            await _cloudClient.SetColorTemperatureAsync(
+                apiKey,
+                state.Target.Sku,
+                state.Target.DeviceId,
+                desired.ColorTemperatureK,
+                cancellationToken).ConfigureAwait(false);
+
+            state.OriginalState = cloudState;
+            state.FallbackRestoreBrightness = desired.FallbackRestoreBrightness;
+
+            _logger.LogInformation(
+                "Set Govee cloud color temperature on {DeviceId} to {Kelvin} K.",
+                state.Target.DeviceId,
+                desired.ColorTemperatureK);
+        }
         else
         {
             await ActivateCloudSceneAsync(apiKey, state.Target, desired, cancellationToken).ConfigureAwait(false);
@@ -394,6 +413,22 @@ public sealed class GoveeCloudPlaybackService : BackgroundService
                 component,
                 state.Target.DeviceId,
                 desired.PowerOn ? "on" : "off");
+        }
+        else if (desired.Kind == CloudActionKind.ColorTemperature)
+        {
+            await _cloudClient.SetColorTemperatureAsync(
+                apiKey,
+                state.Target.Sku,
+                state.Target.DeviceId,
+                desired.ColorTemperatureK,
+                cancellationToken).ConfigureAwait(false);
+
+            state.FallbackRestoreBrightness = desired.FallbackRestoreBrightness;
+
+            _logger.LogInformation(
+                "Adjusted Govee cloud color temperature on {DeviceId} to {Kelvin} K.",
+                state.Target.DeviceId,
+                desired.ColorTemperatureK);
         }
         else
         {
@@ -495,9 +530,13 @@ public sealed class GoveeCloudPlaybackService : BackgroundService
                     state.Target.DeviceId);
             }
         }
+        else if (state.Kind == CloudActionKind.ColorTemperature)
+        {
+            await RestoreCloudColorTemperatureAsync(apiKey, state, cancellationToken).ConfigureAwait(false);
+        }
         else
         {
-            await RestoreCloudSceneAsync(apiKey, state, config, cancellationToken).ConfigureAwait(false);
+            await RestoreCloudStateAsync(apiKey, state, config, cancellationToken).ConfigureAwait(false);
         }
 
         state.IsApplied = false;
@@ -513,7 +552,72 @@ public sealed class GoveeCloudPlaybackService : BackgroundService
         state.SkipUntil = default;
     }
 
-    private async Task RestoreCloudSceneAsync(
+    private async Task RestoreCloudColorTemperatureAsync(
+        string apiKey,
+        CloudRuntimeState state,
+        CancellationToken cancellationToken)
+    {
+        var original = state.OriginalState;
+
+        if (original is null)
+        {
+            _logger.LogDebug(
+                "No previous cloud state is available for {DeviceId}; color-temperature restore skipped.",
+                state.Target.DeviceId);
+            return;
+        }
+
+        if (original.PowerOn == false)
+        {
+            await _cloudClient.SetPowerSwitchAsync(
+                apiKey,
+                state.Target.Sku,
+                state.Target.DeviceId,
+                false,
+                cancellationToken).ConfigureAwait(false);
+
+            _logger.LogInformation(
+                "Restored Govee cloud device {DeviceId} to its previous off state.",
+                state.Target.DeviceId);
+            return;
+        }
+
+        if (original.ColorTemperatureK is > 0)
+        {
+            await _cloudClient.SetColorTemperatureAsync(
+                apiKey,
+                state.Target.Sku,
+                state.Target.DeviceId,
+                original.ColorTemperatureK.Value,
+                cancellationToken).ConfigureAwait(false);
+
+            _logger.LogInformation(
+                "Restored Govee cloud color temperature on {DeviceId} to {Kelvin} K.",
+                state.Target.DeviceId,
+                original.ColorTemperatureK.Value);
+        }
+        else if (original.ColorRgb is > 0)
+        {
+            await _cloudClient.SetColorRgbAsync(
+                apiKey,
+                state.Target.Sku,
+                state.Target.DeviceId,
+                original.ColorRgb.Value,
+                cancellationToken).ConfigureAwait(false);
+
+            _logger.LogInformation(
+                "Restored Govee cloud color on {DeviceId}.",
+                state.Target.DeviceId);
+        }
+        else
+        {
+            _logger.LogDebug(
+                "No previous color or color temperature is available for {DeviceId}; restore skipped.",
+                state.Target.DeviceId);
+        }
+    }
+
+    private async Task RestoreCloudStateAsync(
         string apiKey,
         CloudRuntimeState state,
         PluginConfiguration config,
@@ -524,7 +628,7 @@ public sealed class GoveeCloudPlaybackService : BackgroundService
         if (original is null)
         {
             _logger.LogDebug(
-                "No previous cloud state is available for {DeviceId}; scene restore skipped.",
+                "No previous cloud state is available for {DeviceId}; restore skipped.",
                 state.Target.DeviceId);
             return;
         }
@@ -585,7 +689,7 @@ public sealed class GoveeCloudPlaybackService : BackgroundService
             cancellationToken).ConfigureAwait(false);
 
         _logger.LogInformation(
-            "Restored previous light state on Govee cloud device {DeviceId} after the scene.",
+            "Restored previous light state on Govee cloud device {DeviceId}.",
             state.Target.DeviceId);
     }
 
@@ -694,6 +798,31 @@ public sealed class GoveeCloudPlaybackService : BackgroundService
                 "cloud-power:" + (selected.PowerOn ? "on" : "off"));
         }
 
+        if (target.Kind == CloudActionKind.ColorTemperature)
+        {
+            var temperature = activeActions.FirstOrDefault(action =>
+                action.Kind == CloudActionKind.ColorTemperature);
+
+            if (temperature is null)
+            {
+                throw new InvalidOperationException("No Govee cloud color-temperature action could be resolved.");
+            }
+
+            return new DesiredCloudAction(
+                target,
+                CloudActionKind.ColorTemperature,
+                null,
+                false,
+                temperature.RestoreMode,
+                string.Empty,
+                string.Empty,
+                string.Empty,
+                string.Empty,
+                ClampBrightness(temperature.Mapping.RestoreBrightness),
+                "cloud-temperature:" + temperature.ColorTemperatureK.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                temperature.ColorTemperatureK);
+        }
+
         var scene = activeActions.FirstOrDefault(action => action.Kind == CloudActionKind.Scene);
 
         if (scene is null)
@@ -745,6 +874,22 @@ public sealed class GoveeCloudPlaybackService : BackgroundService
 
         var restoreMode = NormalizeRestoreMode(mapping.CloudRestoreMode);
         var actionName = mapping.Action?.Trim() ?? string.Empty;
+
+        if (string.Equals(actionName, "cloudColorTemperature", StringComparison.OrdinalIgnoreCase))
+        {
+            var temperatureTarget = new CloudTarget(deviceId, sku, CloudActionKind.ColorTemperature, null);
+            action = new CloudMappingAction(
+                mapping,
+                temperatureTarget,
+                false,
+                restoreMode,
+                string.Empty,
+                string.Empty,
+                string.Empty,
+                string.Empty,
+                Math.Clamp(mapping.ColorTemperatureK, 1000, 10000));
+            return true;
+        }
 
         if (string.Equals(actionName, "cloudScene", StringComparison.OrdinalIgnoreCase))
         {
@@ -1017,6 +1162,7 @@ public sealed class GoveeCloudPlaybackService : BackgroundService
     private enum CloudActionKind
     {
         Power,
+        ColorTemperature,
         Scene
     }
 
@@ -1032,9 +1178,12 @@ public sealed class GoveeCloudPlaybackService : BackgroundService
             Sku = sku;
             Kind = kind;
             Component = component;
-            Key = kind == CloudActionKind.Scene
-                ? deviceId + "|scene"
-                : deviceId + "|power|" + component;
+            Key = kind switch
+            {
+                CloudActionKind.Scene => deviceId + "|scene",
+                CloudActionKind.ColorTemperature => deviceId + "|colorTemperature",
+                _ => deviceId + "|power|" + component
+            };
         }
 
         public string DeviceId { get; }
@@ -1058,7 +1207,8 @@ public sealed class GoveeCloudPlaybackService : BackgroundService
             string sceneType,
             string sceneInstance,
             string sceneValue,
-            string sceneName)
+            string sceneName,
+            int colorTemperatureK = 0)
         {
             Mapping = mapping;
             Target = target;
@@ -1070,6 +1220,7 @@ public sealed class GoveeCloudPlaybackService : BackgroundService
             SceneInstance = sceneInstance;
             SceneValue = sceneValue;
             SceneName = sceneName;
+            ColorTemperatureK = colorTemperatureK;
         }
 
         public GoveeMapping Mapping { get; }
@@ -1091,6 +1242,8 @@ public sealed class GoveeCloudPlaybackService : BackgroundService
         public string SceneValue { get; }
 
         public string SceneName { get; }
+
+        public int ColorTemperatureK { get; }
     }
 
     private sealed class DesiredCloudAction
@@ -1106,7 +1259,8 @@ public sealed class GoveeCloudPlaybackService : BackgroundService
             string sceneValue,
             string sceneName,
             int fallbackRestoreBrightness,
-            string signature)
+            string signature,
+            int colorTemperatureK = 0)
         {
             Target = target;
             Kind = kind;
@@ -1119,6 +1273,7 @@ public sealed class GoveeCloudPlaybackService : BackgroundService
             SceneName = sceneName;
             FallbackRestoreBrightness = fallbackRestoreBrightness;
             Signature = signature;
+            ColorTemperatureK = colorTemperatureK;
         }
 
         public CloudTarget Target { get; }
@@ -1142,6 +1297,8 @@ public sealed class GoveeCloudPlaybackService : BackgroundService
         public int FallbackRestoreBrightness { get; }
 
         public string Signature { get; }
+
+        public int ColorTemperatureK { get; }
     }
 
     private sealed class CloudRuntimeState

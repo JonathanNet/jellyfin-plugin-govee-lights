@@ -10,27 +10,27 @@ https://raw.githubusercontent.com/JonathanNet/jellyfin-plugin-govee-lights/main/
 
 ## Short description – English (About)
 
-> Local Jellyfin 12 plugin that controls Govee lights over LAN while a selected user plays. Rules can dim, set a color, use a local scene, or turn the light off and restore it. An optional Govee Developer API key adds cloud-only main/background ring power, fan power, and Govee Home scenes.
+> Local Jellyfin 12 plugin that controls Govee lights over LAN while a selected user plays. Rules can dim, set color or color temperature, use a local scene, or turn the light off during an optional time window. An optional Govee Developer API key adds cloud main/background/fan power, scenes, and color temperature.
 
 ## Short description – Dansk (About)
 
-> Lokalt Jellyfin 12-plugin, der styrer Govee-lys via LAN, når en valgt bruger afspiller. Regler kan dæmpe, sætte farve, bruge en lokal scene eller slukke og gendanne lyset. En valgfri Govee Developer API-nøgle tilføjer cloud-kun strøm til hovedlys/baggrundsring, blæserstrøm og Govee Home-scener.
+> Lokalt Jellyfin 12-plugin, der styrer Govee-lys via LAN, når en valgt bruger afspiller. Regler kan dæmpe, sætte farve eller farvetemperatur, bruge en lokal scene eller slukke i et valgfrit tidsrum. En valgfri Govee Developer API-nøgle tilføjer cloud-strøm til hovedlys/baggrundsring/blæser, Govee Home-scener og cloud-farvetemperatur.
 
 ## Tagline – English
 
-> Local Govee LAN control for Jellyfin 12, with optional Govee Cloud actions.
+> Local Govee LAN control for Jellyfin 12, with optional Govee Cloud actions, color temperature, and time windows.
 
 ## Tagline – Dansk
 
-> Lokal Govee LAN-styring til Jellyfin 12 med valgfrie Govee Cloud-handlinger.
+> Lokal Govee LAN-styring til Jellyfin 12 med valgfrie Govee Cloud-handlinger, farvetemperatur og tidsrum.
 
 ## Longer description – English
 
-Govee Lights is a Jellyfin Server 12 plugin that controls Govee lights while a selected Jellyfin user is watching or listening on a chosen device. LAN is the default and needs no cloud account or API key: each rule can dim, set an RGB color, activate a locally supported scene, or turn the device off, then restore the previous state when playback pauses or stops. It supports LAN discovery or manual IP entry, multiple users per light, and optional Jellyfin device filtering. An optional Govee Developer API key adds cloud-only controls for compatible devices through Govee's official API: separate main-light and background-ring power, fan power, and Govee Home scenes, with configurable restore behavior. Local scenes are experimental; Govee does not report the active scene, and its separate switch states can lag after a command, so the plugin's documented fallback and explicit restore modes apply. The configuration page is available in English and Danish.
+Govee Lights is a Jellyfin Server 12 plugin that controls Govee lights while a selected Jellyfin user is watching or listening on a chosen device. LAN is the default and needs no cloud account or API key: each rule can dim, set an RGB color or a color temperature, activate a locally supported scene, or turn the device off, then restore the previous state when playback pauses or stops. Each rule can optionally run only during a time-of-day window on the Jellyfin server, including overnight windows. It supports LAN discovery or manual IP entry, multiple users per light, and optional Jellyfin device filtering. An optional Govee Developer API key adds cloud controls for compatible devices through Govee's official API: separate main-light and background-ring power, fan power, Govee Home scenes, and color temperature, with configurable restore behavior for power and scenes. Local scenes are experimental; Govee does not report the active scene, and its separate switch states can lag after a command, so the plugin's documented fallback and explicit restore modes apply. Cloud color temperature changes only the color temperature and restores the reported color and power state. The configuration page is available in English and Danish.
 
 ## Længere beskrivelse – dansk
 
-Govee Lights er et plugin til Jellyfin Server 12, der styrer Govee-lys, mens en valgt Jellyfin-bruger ser eller lytter på en valgt enhed. LAN er standard og kræver ingen cloud-konto eller API-nøgle: hver regel kan dæmpe, sætte en RGB-farve, aktivere en lokalt understøttet scene eller slukke enheden og gendanne den tidligere tilstand, når afspilningen pauses eller stoppes. Det understøtter LAN-scanning eller manuel IP-indtastning, flere brugere pr. lampe og valgfri filtrering på Jellyfin-enhed. En valgfri Govee Developer API-nøgle tilføjer cloud-kun styring af kompatible enheder via Govees officielle API: separat strøm til hovedlys og baggrundsring, blæserstrøm og Govee Home-scener med valgfri gendannelse. Lokale scener er eksperimentelle; Govee rapporterer ikke den aktive scene, og de separate kontakt-tilstande kan halte efter en kommando, så plugin'ets dokumenterede fallback og eksplicitte gendannelsestilstande gælder. Konfigurationssiden findes på dansk og engelsk.
+Govee Lights er et plugin til Jellyfin Server 12, der styrer Govee-lys, mens en valgt Jellyfin-bruger ser eller lytter på en valgt enhed. LAN er standard og kræver ingen cloud-konto eller API-nøgle: hver regel kan dæmpe, sætte en RGB-farve eller en farvetemperatur, aktivere en lokalt understøttet scene eller slukke enheden og derefter gendanne den tidligere tilstand, når afspilningen sættes på pause eller stoppes. Hver regel kan valgfrit kun køre i et tidsrum på dagen efter Jellyfin-serverens lokale tid, også hen over midnat. Det understøtter LAN-scanning eller manuel IP-indtastning, flere brugere pr. lampe og valgfri filtrering på Jellyfin-enhed. En valgfri Govee Developer API-nøgle tilføjer cloud-styring af kompatible enheder via Govees officielle API: separat strøm til hovedlys og baggrundsring, blæserstrøm, Govee Home-scener og farvetemperatur, med valgfri gendannelse for strøm og scener. Lokale scener er eksperimentelle; Govee rapporterer ikke den aktive scene, og de separate kontakt-tilstande kan halte efter en kommando, så plugin'ets dokumenterede fallback og eksplicitte gendannelsestilstande gælder. Cloud-farvetemperatur ændrer kun farvetemperaturen og gendanner den rapporterede farve og strømtilstand. Konfigurationssiden findes på dansk og engelsk.
 
 ## Suggested GitHub topics
 

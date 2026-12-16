@@ -52,6 +52,11 @@ public sealed class CloudDeviceDto
     /// <summary>Gets or sets a value indicating whether Govee Home light scenes are supported.</summary>
     [JsonPropertyName("supportsScenes")]
     public bool SupportsScenes { get; set; }
+
+    /// <summary>Gets or sets a value indicating whether color temperature is supported.</summary>
+    [JsonPropertyName("supportsColorTemperature")]
+    public bool SupportsColorTemperature { get; set; }
+
 }
 
 /// <summary>

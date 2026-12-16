@@ -105,9 +105,10 @@ public class GoveeMapping
 
     /// <summary>
     /// Gets or sets the advanced action used while the rule is active.
-    /// LAN actions are "Dim" (default), "Color", "Scene", and "Off".
+    /// LAN actions are "Dim" (default), "Color", "ColorTemperature", "Scene", and "Off".
     /// Cloud actions are "cloudMainOff", "cloudMainOn", "cloudBackgroundOff",
-    /// "cloudBackgroundOn", "cloudFanOff", "cloudFanOn", and "cloudScene".
+    /// "cloudBackgroundOn", "cloudFanOff", "cloudFanOn", "cloudScene", and
+    /// "cloudColorTemperature".
     /// </summary>
     public string Action { get; set; } = "Dim";
 
@@ -115,6 +116,12 @@ public class GoveeMapping
     /// Gets or sets the RGB color in #RRGGBB format used by the "Color" action.
     /// </summary>
     public string ColorHex { get; set; } = "#FFB347";
+
+    /// <summary>
+    /// Gets or sets the color temperature in kelvin used by the "ColorTemperature"
+    /// LAN action and the "cloudColorTemperature" cloud action.
+    /// </summary>
+    public int ColorTemperatureK { get; set; } = 4000;
 
     /// <summary>
     /// Gets or sets the locally supported Govee scene code used by the "Scene" action.
@@ -158,6 +165,22 @@ public class GoveeMapping
     /// Gets or sets the brightness percentage to restore to when the previous brightness is unknown.
     /// </summary>
     public int RestoreBrightness { get; set; } = 100;
+
+    /// <summary>
+    /// Gets or sets a value indicating whether this rule is limited to a time-of-day window.
+    /// </summary>
+    public bool TimeWindowEnabled { get; set; }
+
+    /// <summary>
+    /// Gets or sets the inclusive start of the active time window in HH:mm (24-hour, server local time).
+    /// </summary>
+    public string ActiveFrom { get; set; } = "08:00";
+
+    /// <summary>
+    /// Gets or sets the exclusive end of the active time window in HH:mm (24-hour, server local time).
+    /// A start time after the end time spans midnight. Equal start and end times mean all day.
+    /// </summary>
+    public string ActiveTo { get; set; } = "22:00";
 
     /// <summary>
     /// Gets or sets a value indicating whether this rule is active.

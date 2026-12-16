@@ -102,6 +102,10 @@ public sealed class GoveeCloudDevice
     [JsonIgnore]
     public bool SupportsLightScenes => Supports(GoveeCloudCapabilities.DynamicScene, GoveeCloudCapabilities.LightScene);
 
+    /// <summary>Gets a value indicating whether the device supports a global color temperature.</summary>
+    [JsonIgnore]
+    public bool SupportsColorTemperature => Supports(GoveeCloudCapabilities.ColorSetting, GoveeCloudCapabilities.ColorTemperatureK);
+
     /// <summary>
     /// Checks whether the device advertises one capability.
     /// </summary>

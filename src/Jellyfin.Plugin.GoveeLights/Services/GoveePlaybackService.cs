@@ -114,6 +114,7 @@ public sealed class GoveePlaybackService : BackgroundService
         var enabled = config.Enabled;
 
         var mappingsByIp = new Dictionary<string, List<GoveeMapping>>(StringComparer.OrdinalIgnoreCase);
+        var localNow = DateTimeOffset.Now;
 
         if (enabled)
         {
@@ -124,7 +125,8 @@ public sealed class GoveePlaybackService : BackgroundService
                     || string.Equals(mapping.ConnectionType, "cloud", StringComparison.OrdinalIgnoreCase)
                     || !Guid.TryParse(mapping.UserId, out var mappingUserId)
                     || mappingUserId == Guid.Empty
-                    || !GoveeIp.TryNormalize(mapping.DeviceIp, out var normalizedIp))
+                    || !GoveeIp.TryNormalize(mapping.DeviceIp, out var normalizedIp)
+                    || !RuleSchedule.IsActive(mapping, localNow))
                 {
                     continue;
                 }
@@ -311,6 +313,7 @@ public sealed class GoveePlaybackService : BackgroundService
             state.CurrentPowerOff = false;
             state.CurrentBrightness = deviceState?.Brightness;
             state.CurrentColorHex = null;
+            state.CurrentColorTemperature = null;
             state.ActionSignature = string.Empty;
             state.IsApplied = true;
             state.RestorePending = false;
@@ -338,6 +341,9 @@ public sealed class GoveePlaybackService : BackgroundService
                 break;
             case AdvancedAction.Color:
                 await ApplyColorActionAsync(ip, state, desired, config, initial, cancellationToken).ConfigureAwait(false);
+                break;
+            case AdvancedAction.ColorTemperature:
+                await ApplyColorTemperatureActionAsync(ip, state, desired, config, initial, cancellationToken).ConfigureAwait(false);
                 break;
             case AdvancedAction.Scene:
                 await ApplySceneActionAsync(ip, state, desired, cancellationToken).ConfigureAwait(false);
@@ -404,6 +410,7 @@ public sealed class GoveePlaybackService : BackgroundService
             _lanClient.SendColor(ip, red, green, blue);
             state.ColorChanged = true;
             state.CurrentColorHex = desired.ColorHex;
+            state.CurrentColorTemperature = null;
             await Task.Delay(80, cancellationToken).ConfigureAwait(false);
         }
 
@@ -427,6 +434,45 @@ public sealed class GoveePlaybackService : BackgroundService
         }
     }
 
+    private async Task ApplyColorTemperatureActionAsync(
+        string ip,
+        DeviceRuntimeState state,
+        DesiredAction desired,
+        PluginConfiguration config,
+        bool initial,
+        CancellationToken cancellationToken)
+    {
+        var kelvin = Math.Clamp(desired.ColorTemperatureK, 1000, 10000);
+
+        if (state.CurrentColorTemperature != kelvin)
+        {
+            _lanClient.SendColorTemperature(ip, kelvin);
+            state.ColorChanged = true;
+            state.CurrentColorHex = null;
+            state.CurrentColorTemperature = kelvin;
+            await Task.Delay(80, cancellationToken).ConfigureAwait(false);
+        }
+
+        await FadeToTargetAsync(ip, state, desired.Brightness, config, cancellationToken).ConfigureAwait(false);
+
+        if (initial)
+        {
+            _logger.LogInformation(
+                "Set Govee device {Ip} to color temperature {Kelvin} K at {Target}%.",
+                ip,
+                kelvin,
+                desired.Brightness);
+        }
+        else
+        {
+            _logger.LogInformation(
+                "Adjusted Govee device {Ip} to color temperature {Kelvin} K at {Target}%.",
+                ip,
+                kelvin,
+                desired.Brightness);
+        }
+    }
+
     private async Task ApplySceneActionAsync(
         string ip,
         DeviceRuntimeState state,
@@ -436,6 +482,7 @@ public sealed class GoveePlaybackService : BackgroundService
         _lanClient.SendScene(ip, desired.SceneCode);
         state.ColorChanged = true;
         state.CurrentColorHex = null;
+        state.CurrentColorTemperature = null;
         state.CurrentBrightness = null;
         await Task.Delay(100, cancellationToken).ConfigureAwait(false);
 
@@ -451,6 +498,8 @@ public sealed class GoveePlaybackService : BackgroundService
         state.PowerChanged = true;
         state.CurrentPowerOff = true;
         state.CurrentBrightness = null;
+        state.CurrentColorHex = null;
+        state.CurrentColorTemperature = null;
 
         _logger.LogInformation("Turned off Govee device {Ip}.", ip);
     }
@@ -487,6 +536,7 @@ public sealed class GoveePlaybackService : BackgroundService
         {
             _lanClient.SendColorTemperature(ip, original.ColorTemperature.Value);
             state.CurrentColorHex = null;
+            state.CurrentColorTemperature = original.ColorTemperature.Value;
             await Task.Delay(80, cancellationToken).ConfigureAwait(false);
             return true;
         }
@@ -495,6 +545,7 @@ public sealed class GoveePlaybackService : BackgroundService
         {
             _lanClient.SendColor(ip, color.R, color.G, color.B);
             state.CurrentColorHex = FormatColor(color.R, color.G, color.B);
+            state.CurrentColorTemperature = null;
             await Task.Delay(80, cancellationToken).ConfigureAwait(false);
             return true;
         }
@@ -561,6 +612,38 @@ public sealed class GoveePlaybackService : BackgroundService
                 0,
                 $"color:{colorHex}:{colorBrightness}",
                 ClampBrightness(colorMapping.RestoreBrightness));
+        }
+
+        GoveeMapping? temperatureMapping = null;
+        var temperatureBrightness = int.MaxValue;
+        var temperatureKelvin = 0;
+
+        foreach (var mapping in activeMappings)
+        {
+            if (!string.Equals(mapping.Action, "colorTemperature", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            var brightness = ClampBrightness(mapping.DimBrightness);
+            if (temperatureMapping is null || brightness < temperatureBrightness)
+            {
+                temperatureMapping = mapping;
+                temperatureBrightness = brightness;
+                temperatureKelvin = Math.Clamp(mapping.ColorTemperatureK, 1000, 10000);
+            }
+        }
+
+        if (temperatureMapping is not null)
+        {
+            return new DesiredAction(
+                AdvancedAction.ColorTemperature,
+                temperatureBrightness,
+                string.Empty,
+                0,
+                $"colorTemperature:{temperatureKelvin}:{temperatureBrightness}",
+                ClampBrightness(temperatureMapping.RestoreBrightness),
+                temperatureKelvin);
         }
 
         var dim = activeMappings.OrderBy(mapping => ClampBrightness(mapping.DimBrightness)).First();
@@ -685,6 +768,7 @@ public sealed class GoveePlaybackService : BackgroundService
         state.PowerChanged = false;
         state.CurrentPowerOff = false;
         state.CurrentColorHex = null;
+        state.CurrentColorTemperature = null;
         state.SkipUntil = default;
     }
 
@@ -841,6 +925,7 @@ public sealed class GoveePlaybackService : BackgroundService
     {
         Dim,
         Color,
+        ColorTemperature,
         Scene,
         Off
     }
@@ -853,7 +938,8 @@ public sealed class GoveePlaybackService : BackgroundService
             string colorHex,
             int sceneCode,
             string signature,
-            int restoreBrightness)
+            int restoreBrightness,
+            int colorTemperatureK = 0)
         {
             Action = action;
             Brightness = brightness;
@@ -861,6 +947,7 @@ public sealed class GoveePlaybackService : BackgroundService
             SceneCode = sceneCode;
             Signature = signature;
             RestoreBrightness = restoreBrightness;
+            ColorTemperatureK = colorTemperatureK;
         }
 
         public AdvancedAction Action { get; }
@@ -874,6 +961,8 @@ public sealed class GoveePlaybackService : BackgroundService
         public string Signature { get; }
 
         public int RestoreBrightness { get; }
+
+        public int ColorTemperatureK { get; }
     }
 
     private sealed class DeviceRuntimeState
@@ -903,6 +992,8 @@ public sealed class GoveePlaybackService : BackgroundService
         public bool CurrentPowerOff { get; set; }
 
         public string? CurrentColorHex { get; set; }
+
+        public int? CurrentColorTemperature { get; set; }
     }
 
     private sealed class ActiveSession

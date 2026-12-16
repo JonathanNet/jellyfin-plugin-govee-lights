@@ -67,7 +67,8 @@
 
             .goveeField select,
             .goveeField input[type="text"],
-            .goveeField input[type="number"] {
+            .goveeField input[type="number"],
+            .goveeField input[type="time"] {
                 width: 100%;
                 box-sizing: border-box;
             }
@@ -99,6 +100,31 @@
                 grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(150px, auto);
                 gap: 0.85em 1.25em;
                 align-items: end;
+            }
+
+            .goveeSchedule {
+                grid-column: 1 / -1;
+                display: grid;
+                gap: 0.55em;
+                margin-top: 0.15em;
+                padding-top: 0.6em;
+                border-top: 1px solid rgba(128, 128, 128, 0.25);
+            }
+
+            .goveeScheduleTimes {
+                display: grid;
+                grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+                gap: 0.85em 1.25em;
+                align-items: start;
+            }
+
+            .goveeScheduleTimes input[type="time"] {
+                width: 100%;
+                box-sizing: border-box;
+            }
+
+            .goveeScheduleTimes.is-disabled {
+                opacity: 0.55;
             }
 
             .goveeAdvanced {
@@ -197,7 +223,8 @@
                 .goveeSettingsGrid,
                 .goveeRuleGrid,
                 .goveeNumbers,
-                .goveeAdvancedContent {
+                .goveeAdvancedContent,
+                .goveeScheduleTimes {
                     grid-template-columns: minmax(0, 1fr);
                 }
             }
@@ -210,10 +237,11 @@
                             <h2 class="sectionTitle">Govee Lights</h2>
                         </div>
                         <p class="fieldDescription" data-i18n="intro">
-                            Controls Govee lights while a selected Jellyfin user is playing. Rules can dim, set a color, activate
-                            a local scene, or turn the device off over LAN. An optional Govee Developer API key adds cloud-only
-                            controls such as the H1310's separate main and background light switches, fan power, and Govee Home
-                            scenes. The previous state is restored automatically when the user pauses or stops.
+                            Controls Govee lights while a selected Jellyfin user is playing. Rules can dim, set a color or
+                            color temperature, activate a local scene, or turn the device off over LAN. An optional Govee
+                            Developer API key adds cloud controls such as the H1310's separate main and background light
+                            switches, fan power, color temperature, and Govee Home scenes. The previous state is restored
+                            automatically when the user pauses or stops. Each rule can be limited to a time-of-day window.
                         </p>
                     </div>
 
@@ -256,10 +284,11 @@
                             <span data-i18n="restorePrevious.label">Restore previous brightness</span>
                         </label>
                         <div class="fieldDescription" data-i18n="restorePrevious.description">
-                            The previous brightness is restored when playback pauses or stops. For Color and Scene actions, the previous
-                            color is also restored when it can be read; Turn off restores the previous power state. If brightness cannot be
-                            read from the device, the "Restore to" value in the rule is used. Cloud scenes restore the brightness, color
-                            and power state Govee reports.
+                            The previous brightness is restored when playback pauses or stops. For Color, Color temperature and
+                            Scene actions, the previous color is also restored when it can be read; Turn off restores the previous
+                            power state. If brightness cannot be read from the device, the "Restore to" value in the rule is used.
+                            Cloud scenes restore the brightness, color and power state Govee reports. Cloud color temperature
+                            restores the reported color and power state.
                         </div>
                     </div>
 
@@ -268,9 +297,9 @@
                             <h2 class="sectionTitle" data-i18n="cloud.title">Govee Cloud (optional)</h2>
                         </div>
                         <p class="fieldDescription" data-i18n="cloud.description">
-                            Optional. A Govee Developer API key adds cloud-only controls: separate main and background light
-                            switches on H1310-style ceiling lights, fan power, and Govee Home scenes. The key is stored in
-                            Jellyfin's plugin configuration. LAN rules keep working without it.
+                            Optional. A Govee Developer API key adds cloud controls: separate main and background light
+                            switches on H1310-style ceiling lights, fan power, color temperature, and Govee Home scenes. The
+                            key is stored in Jellyfin's plugin configuration. LAN rules keep working without it.
                         </p>
                         <div class="inputContainer">
                             <label class="inputLabel inputLabelUnfocused" for="GoveeCloudApiKey" data-i18n="cloud.apiKeyLabel">Govee Developer API key</label>
@@ -289,11 +318,12 @@
                             <div id="cloudStatus" class="fieldDescription" role="status" aria-live="polite"></div>
                         </div>
                         <p class="fieldDescription" data-i18n="cloud.scope">
-                            Cloud actions appear only for compatible Govee Cloud entries in the device list. Govee's API may
-                            not update the separate main-light, background-ring, or fan switch state after a command
-                            (observed with H1310). Restore uses the state read at the start; if it is unavailable, the
-                            previous-state option uses the opposite of the action. Choose On, Off, or Leave as is under
-                            Advanced for predictable restores.
+                            Cloud actions appear only for compatible Govee Cloud entries in the device list; color temperature
+                            appears when Govee reports that capability. Govee's API may not update the separate main-light,
+                            background-ring, or fan switch state after a command (observed with H1310). Restore uses the state
+                            read at the start; if it is unavailable, the previous-state option uses the opposite of the action.
+                            Choose On, Off, or Leave as is under Advanced for predictable restores. Cloud color temperature
+                            changes only the color temperature and restores the reported color and power state.
                         </p>
                     </div>
 
@@ -303,11 +333,12 @@
                                 <h2 class="sectionTitle" data-i18n="rules.title">User rules</h2>
                                 <p class="fieldDescription" data-i18n="rules.description">
                                     When a user is playing (and not paused), the rule performs its selected action. LAN rules can
-                                    dim, color, use local scenes or turn off. Cloud rules can control separate ceiling-light zones,
-                                    fan power and Govee Home scenes. When the user pauses or stops, the previous state is restored.
-                                    If several users are linked to the same device, the light is restored only when none of them is
-                                    playing. If a rule has a specific Jellyfin device selected, the rule reacts only when that
-                                    client is playing.
+                                    dim, set color, set color temperature, use local scenes or turn off. Cloud rules can control
+                                    separate ceiling-light zones, fan power, color temperature and Govee Home scenes. Each rule can
+                                    optionally run only during a time-of-day window; outside that window it restores the previous
+                                    state. When the user pauses or stops, the previous state is restored. If several users are
+                                    linked to the same device, the light is restored only when none of them is playing. If a rule
+                                    has a specific Jellyfin device selected, the rule reacts only when that client is playing.
                                 </p>
                             </div>
                             <div class="goveeHeaderButtons">
@@ -343,7 +374,7 @@
 
                 var TRANSLATIONS = {
                     en: {
-                        'intro': 'Controls Govee lights while a selected Jellyfin user is playing. Rules can dim, set a color, activate a local scene, or turn the device off over LAN. An optional Govee Developer API key adds cloud-only controls such as the H1310\'s separate main and background light switches, fan power, and Govee Home scenes. The previous state is restored automatically when the user pauses or stops.',
+                        'intro': 'Controls Govee lights while a selected Jellyfin user is playing. Rules can dim, set a color or color temperature, activate a local scene, or turn the device off over LAN. An optional Govee Developer API key adds cloud controls such as the H1310\'s separate main and background light switches, fan power, color temperature, and Govee Home scenes. The previous state is restored automatically when the user pauses or stops. Each rule can be limited to a time-of-day window.',
                         'enable.label': 'Enable Govee Lights',
                         'enable.description': 'Turn off to temporarily stop all rules. Lights that are already changed are restored immediately.',
                         'fade.label': 'Fade duration (ms)',
@@ -353,9 +384,9 @@
                         'onlyWhenOn.label': 'Act only when the light is on',
                         'onlyWhenOn.description': 'When enabled, the rule is skipped if the device reports that it is off. For cloud actions, Govee\'s whole-device power state is checked. When disabled, the rule is still applied when the device reports off.',
                         'restorePrevious.label': 'Restore previous brightness',
-                        'restorePrevious.description': 'The previous brightness is restored when playback pauses or stops. For Color and Scene actions, the previous color is also restored when it can be read; Turn off restores the previous power state. If brightness cannot be read from the device, the "Restore to" value in the rule is used. Cloud scenes restore the brightness, color and power state Govee reports.',
+                        'restorePrevious.description': 'The previous brightness is restored when playback pauses or stops. For Color, Color temperature and Scene actions, the previous color is also restored when it can be read; Turn off restores the previous power state. If brightness cannot be read from the device, the "Restore to" value in the rule is used. Cloud scenes restore the brightness, color and power state Govee reports. Cloud color temperature restores the reported color and power state.',
                         'rules.title': 'User rules',
-                        'rules.description': 'When a user is playing (and not paused), the rule performs its selected action. LAN rules can dim, color, use local scenes or turn off. Cloud rules can control separate ceiling-light zones, fan power and Govee Home scenes. When the user pauses or stops, the previous state is restored. If several users are linked to the same device, the light is restored only when none of them is playing. If a rule has a specific Jellyfin device selected, the rule reacts only when that client is playing.',
+                        'rules.description': 'When a user is playing (and not paused), the rule performs its selected action. LAN rules can dim, set color, set color temperature, use local scenes or turn off. Cloud rules can control separate ceiling-light zones, fan power, color temperature and Govee Home scenes. Each rule can optionally run only during a time-of-day window; outside that window it restores the previous state. When the user pauses or stops, the previous state is restored. If several users are linked to the same device, the light is restored only when none of them is playing. If a rule has a specific Jellyfin device selected, the rule reacts only when that client is playing.',
                         'rules.scan': 'Scan for devices',
                         'rules.add': 'Add rule',
                         'rules.empty': 'No rules yet. Press "Scan for devices" to find Govee lights on the network, or press "Add rule" and choose a local or cloud device.',
@@ -382,19 +413,26 @@
                         'rule.manualLabel': 'Device IP address',
                         'rule.manualDescription': 'The IPv4 address of the Govee device. LAN Control must be enabled in Govee Home, and the device must be on the same network as Jellyfin.',
                         'rule.dimLabel': 'Dim to (%)',
-                        'rule.dimDescription': 'Target brightness for the Dim and Color actions.',
+                        'rule.dimDescription': 'Target brightness for the Dim, Color and Set color temperature actions.',
                         'rule.restoreLabel': 'Restore to (%)',
                         'rule.restoreDescription': 'Fallback brightness when the previous state cannot be read.',
                         'rule.enabled': 'Rule active',
-                        'rule.advanced': 'Advanced: action, color, scene and power',
+                        'rule.advanced': 'Advanced: action, color, temperature, scene and power',
                         'rule.actionLabel': 'Advanced action',
-                        'rule.actionDescription': 'Dim uses the dim brightness. Color applies the selected color at the dim brightness. Scene activates a locally supported scene. Off turns the device off while the rule is active.',
+                        'rule.actionDescription': 'Dim uses the dim brightness. Set color applies the selected color at the dim brightness. Set color temperature applies the selected Kelvin value at the dim brightness. Scene activates a locally supported scene. Off turns the device off while the rule is active.',
                         'rule.actionDim': 'Dim brightness',
                         'rule.actionColor': 'Set color',
+                        'rule.actionColorTemperature': 'Set color temperature',
                         'rule.actionScene': 'Use local scene',
                         'rule.actionOff': 'Turn off',
                         'rule.colorLabel': 'Color',
                         'rule.colorDescription': 'The color used while playing, at the dim brightness above.',
+                        'rule.colorTemperatureLabel': 'Color temperature (K)',
+                        'rule.colorTemperatureDescription': 'Kelvin value from 1000 to 10000. Govee may clamp or reject values outside the device\'s supported range.',
+                        'rule.timeWindowEnabled': 'Only during a time window',
+                        'rule.activeFromLabel': 'Active from',
+                        'rule.activeToLabel': 'Active to',
+                        'rule.timeWindowDescription': 'Optional. Uses the Jellyfin server\'s local time. The start time is included and the end time is excluded. A start later than the end spans midnight; equal start and end times mean all day.',
                         'rule.sceneLabel': 'Local scene',
                         'rule.sceneDescription': 'Only locally supported scenes for the selected Govee device are listed. Local scene support is experimental.',
                         'rule.sceneChoose': 'Choose scene…',
@@ -403,6 +441,7 @@
                         'rule.offWarning': 'Note: on devices with both a light and a fan (for example the H1310), the power command may affect the whole device. Test this before relying on it.',
                         'rule.actionPlaceholder': 'Choose action',
                         'rule.actionCloudScene': 'Govee Home scene',
+                        'rule.actionCloudColorTemperature': 'Color temperature',
                         'rule.actionCloudMainOff': 'Main light: off',
                         'rule.actionCloudMainOn': 'Main light: on',
                         'rule.actionCloudBackgroundOff': 'Background ring: off',
@@ -410,7 +449,7 @@
                         'rule.actionCloudFanOff': 'Fan: off',
                         'rule.actionCloudFanOn': 'Fan: on',
                         'cloud.title': 'Govee Cloud (optional)',
-                        'cloud.description': 'Optional. A Govee Developer API key adds cloud-only controls: separate main and background light switches on H1310-style ceiling lights, fan power, and Govee Home scenes. The key is stored in the Jellyfin plugin configuration. LAN rules keep working without it.',
+                        'cloud.description': 'Optional. A Govee Developer API key adds cloud controls: separate main and background light switches on H1310-style ceiling lights, fan power, color temperature, and Govee Home scenes. The key is stored in the Jellyfin plugin configuration. LAN rules keep working without it.',
                         'cloud.apiKeyLabel': 'Govee Developer API key',
                         'cloud.apiKeyDescription': 'The key is sent only to the official Govee Developer API. Apply for a key in Govee Home (Profile → Settings → Apply for API Key); Govee emails the key. Only one key per account is valid at a time. Cloud control is subject to Govee API rate limits.',
                         'cloud.apiKeyLink': 'Govee Developer API',
@@ -422,9 +461,9 @@
                         'cloud.noDevices': 'No compatible cloud devices were returned for this API key.',
                         'cloud.loadFailed': 'Could not load cloud devices.',
                         'cloud.needSave': 'Save the API key first, then refresh cloud devices.',
-                        'cloud.scope': 'Cloud actions appear only for compatible Govee Cloud entries in the device list. Govee\'s API may not update the separate main-light, background-ring, or fan switch state after a command (observed with H1310). Restore uses the state read at the start; if it is unavailable, the previous-state option uses the opposite of the action. Choose On, Off, or Leave as is under Advanced for predictable restores.',
+                        'cloud.scope': 'Cloud actions appear only for compatible Govee Cloud entries in the device list; color temperature appears when Govee reports that capability. Govee\'s API may not update the separate main-light, background-ring, or fan switch state after a command (observed with H1310). Restore uses the state read at the start; if it is unavailable, the previous-state option uses the opposite of the action. Choose On, Off, or Leave as is under Advanced for predictable restores. Cloud color temperature changes only the color temperature and restores the reported color and power state.',
                         'cloud.actionNoActions': 'No cloud actions are available for this device.',
-                        'cloud.actionDescription': 'Cloud actions use the official Govee API. Add a separate LAN rule for brightness, color, or local scenes on the same light.',
+                        'cloud.actionDescription': 'Cloud actions use the official Govee API. Color temperature changes only the color temperature; brightness is left alone. Add a separate LAN rule for brightness, color, or local scenes on the same light.',
                         'cloud.sceneLabel': 'Govee Home scene',
                         'cloud.sceneDescription': 'Scenes come from the official Govee API and depend on the selected device and Govee account.',
                         'cloud.sceneChoose': 'Choose scene…',
@@ -462,6 +501,9 @@
                         'validation.dimRange': 'Rule {position}: "Dim to" must be a number between 1 and 100.',
                         'validation.restoreRange': 'Rule {position}: "Restore to" must be a number between 1 and 100.',
                         'validation.colorInvalid': 'Rule {position} has an invalid color.',
+                        'validation.colorTemperatureRange': 'Rule {position}: color temperature must be a whole number between 1000 and 10000 K.',
+                        'validation.timeWindowMissing': 'Rule {position}: enter both a start and end time for the time window.',
+                        'validation.timeWindowInvalid': 'Rule {position}: the time window must contain valid times (HH:mm).',
                         'validation.sceneMissing': 'Rule {position} uses a scene, but no local scene is selected for the selected Govee device.',
                         'validation.actionMissing': 'Rule {position} has no valid action.',
                         'validation.cloudActionMissing': 'Rule {position} is missing a cloud action.',
@@ -483,7 +525,7 @@
                         'api.invalid_device': 'The cloud device selection is missing or invalid.'
                     },
                     da: {
-                        'intro': 'Styrer Govee-lys, mens en valgt Jellyfin-bruger afspiller. Regler kan dæmpe, sætte en farve, aktivere en lokal scene eller slukke enheden via LAN. En valgfri Govee Developer API-nøgle tilføjer funktioner, der kun findes via Govee Cloud: separate kontakter til hoved- og baggrundslys på H1310-lignende loftlys, blæserstrøm og Govee Home-scener. Den tidligere tilstand gendannes automatisk, når brugeren pauser eller stopper.',
+                        'intro': 'Styrer Govee-lys, mens en valgt Jellyfin-bruger afspiller. Regler kan dæmpe, sætte en farve eller farvetemperatur, aktivere en lokal scene eller slukke enheden via LAN. En valgfri Govee Developer API-nøgle tilføjer cloud-funktioner: separate kontakter til hoved- og baggrundslys på H1310-lignende loftlys, blæserstrøm, farvetemperatur og Govee Home-scener. Den tidligere tilstand gendannes automatisk, når brugeren pauser eller stopper. Hver regel kan begrænses til et tidsrum på dagen.',
                         'enable.label': 'Aktivér Govee Lights',
                         'enable.description': 'Slå fra for midlertidigt at stoppe alle regler. Lys, der allerede er ændret, gendannes straks.',
                         'fade.label': 'Overgangstid (ms)',
@@ -493,9 +535,9 @@
                         'onlyWhenOn.label': 'Handl kun, når lyset er tændt',
                         'onlyWhenOn.description': 'Når den er slået til, springes reglen over, hvis enheden rapporterer, at den er slukket. For cloud-handlinger kontrolleres Govees strømtilstand for hele enheden. Når den er slået fra, anvendes reglen stadig, når enheden rapporterer slukket.',
                         'restorePrevious.label': 'Gendan den tidligere lysstyrke',
-                        'restorePrevious.description': 'Den tidligere lysstyrke gendannes, når afspilningen pauses eller stopper. For Farve- og Scene-handlinger gendannes den tidligere farve også, når den kan aflæses; Sluk gendanner den tidligere strømtilstand. Hvis lysstyrken ikke kan aflæses fra enheden, bruges værdien "Gendan til" i reglen. Cloud-scener gendanner den lysstyrke, farve og strømtilstand, som Govee rapporterer.',
+                        'restorePrevious.description': 'Den tidligere lysstyrke gendannes, når afspilningen pauser eller stopper. For Farve-, Farvetemperatur- og Scene-handlinger gendannes den tidligere farve også, når den kan aflæses; Sluk gendanner den tidligere strømtilstand. Hvis lysstyrken ikke kan aflæses fra enheden, bruges værdien "Gendan til" i reglen. Cloud-scener gendanner den lysstyrke, farve og strømtilstand, som Govee rapporterer. Cloud-farvetemperatur gendanner den rapporterede farve og strømtilstand.',
                         'rules.title': 'Brugerregler',
-                        'rules.description': 'Når en bruger afspiller (og ikke har pause), udfører reglen sin valgte handling. LAN-regler kan dæmpe, sætte farve, bruge lokale scener eller slukke. Cloud-regler kan styre separate loftlys-zoner, blæserstrøm og Govee Home-scener. Når brugeren pauser eller stopper, gendannes den tidligere tilstand. Er flere brugere koblet til samme enhed, gendannes lyset først, når ingen af dem afspiller. Har en regel valgt en bestemt Jellyfin-enhed, reagerer reglen kun, når netop den klient afspiller.',
+                        'rules.description': 'Når en bruger afspiller (og ikke har pause), udfører reglen sin valgte handling. LAN-regler kan dæmpe, sætte farve, sætte farvetemperatur, bruge lokale scener eller slukke. Cloud-regler kan styre separate loftlys-zoner, blæserstrøm, farvetemperatur og Govee Home-scener. Hver regel kan valgfrit kun køre i et tidsrum på dagen; uden for det gendannes den tidligere tilstand. Når brugeren pauser eller stopper, gendannes den tidligere tilstand. Er flere brugere koblet til samme enhed, gendannes lyset først, når ingen af dem afspiller. Har en regel valgt en bestemt Jellyfin-enhed, reagerer reglen kun, når netop den klient afspiller.',
                         'rules.scan': 'Scan efter enheder',
                         'rules.add': 'Tilføj regel',
                         'rules.empty': 'Ingen regler endnu. Tryk på "Scan efter enheder" for at finde Govee-lys på netværket, eller tryk på "Tilføj regel" og vælg en lokal eller cloud-enhed.',
@@ -522,19 +564,26 @@
                         'rule.manualLabel': 'Enhedens IP-adresse',
                         'rule.manualDescription': 'IPv4-adressen på Govee-enheden. LAN-kontrol skal være slået til i Govee Home, og enheden skal være på samme netværk som Jellyfin.',
                         'rule.dimLabel': 'Dæmp til (%)',
-                        'rule.dimDescription': 'Mållysstyrke for handlingerne Dæmp og Farve.',
+                        'rule.dimDescription': 'Mållysstyrke for handlingerne Dæmp, Farve og Sæt farvetemperatur.',
                         'rule.restoreLabel': 'Gendan til (%)',
                         'rule.restoreDescription': 'Fallback-lysstyrke, hvis den tidligere tilstand ikke kan aflæses.',
                         'rule.enabled': 'Regel aktiv',
-                        'rule.advanced': 'Avanceret: handling, farve, scene og strøm',
+                        'rule.advanced': 'Avanceret: handling, farve, farvetemperatur, scene og strøm',
                         'rule.actionLabel': 'Avanceret handling',
-                        'rule.actionDescription': 'Dæmp bruger lysstyrken ovenfor. Farve anvender den valgte farve ved dæmp-lysstyrken. Scene aktiverer en lokalt understøttet scene. Sluk slukker enheden, mens reglen er aktiv.',
+                        'rule.actionDescription': 'Dæmp bruger lysstyrken ovenfor. Sæt farve anvender den valgte farve ved dæmp-lysstyrken. Sæt farvetemperatur anvender den valgte Kelvin-værdi ved dæmp-lysstyrken. Scene aktiverer en lokalt understøttet scene. Sluk slukker enheden, mens reglen er aktiv.',
                         'rule.actionDim': 'Dæmp lysstyrke',
                         'rule.actionColor': 'Sæt farve',
+                        'rule.actionColorTemperature': 'Sæt farvetemperatur',
                         'rule.actionScene': 'Brug lokal scene',
                         'rule.actionOff': 'Sluk',
                         'rule.colorLabel': 'Farve',
                         'rule.colorDescription': 'Farven, der bruges under afspilning, ved dæmp-lysstyrken ovenfor.',
+                        'rule.colorTemperatureLabel': 'Farvetemperatur (K)',
+                        'rule.colorTemperatureDescription': 'Kelvin-værdi fra 1000 til 10000. Govee kan begrænse eller afvise værdier uden for enhedens understøttede område.',
+                        'rule.timeWindowEnabled': 'Kun i et tidsrum',
+                        'rule.activeFromLabel': 'Aktiv fra',
+                        'rule.activeToLabel': 'Aktiv til',
+                        'rule.timeWindowDescription': 'Valgfrit. Bruger Jellyfin-serverens lokale tid. Starttiden er inkluderet, og sluttiden er ekskluderet. En starttid efter sluttiden spænder over midnat; ens start- og sluttid betyder hele dagen.',
                         'rule.sceneLabel': 'Lokal scene',
                         'rule.sceneDescription': 'Der vises kun lokalt understøttede scener for den valgte Govee-enhed. Lokal sceneunderstøttelse er eksperimentel.',
                         'rule.sceneChoose': 'Vælg scene…',
@@ -543,6 +592,7 @@
                         'rule.offWarning': 'Bemærk: På enheder med både lys og blæser (f.eks. H1310) kan strømkommandoen påvirke hele enheden. Test det, før du bruger Sluk.',
                         'rule.actionPlaceholder': 'Vælg handling',
                         'rule.actionCloudScene': 'Govee Home-scene',
+                        'rule.actionCloudColorTemperature': 'Farvetemperatur',
                         'rule.actionCloudMainOff': 'Hovedlys: sluk',
                         'rule.actionCloudMainOn': 'Hovedlys: tænd',
                         'rule.actionCloudBackgroundOff': 'Baggrundsring: sluk',
@@ -550,7 +600,7 @@
                         'rule.actionCloudFanOff': 'Blæser: sluk',
                         'rule.actionCloudFanOn': 'Blæser: tænd',
                         'cloud.title': 'Govee Cloud (valgfrit)',
-                        'cloud.description': 'Valgfrit. En Govee Developer API-nøgle tilføjer funktioner, der kun findes via Govee Cloud: separate kontakter til hoved- og baggrundslys på H1310-lignende loftlys, blæserstrøm og Govee Home-scener. Nøglen gemmes i Jellyfins plugin-konfiguration. LAN-regler virker fortsat uden den.',
+                        'cloud.description': 'Valgfrit. En Govee Developer API-nøgle tilføjer cloud-funktioner: separate kontakter til hoved- og baggrundslys på H1310-lignende loftlys, blæserstrøm, farvetemperatur og Govee Home-scener. Nøglen gemmes i Jellyfins plugin-konfiguration. LAN-regler virker fortsat uden den.',
                         'cloud.apiKeyLabel': 'Govee Developer API-nøgle',
                         'cloud.apiKeyDescription': 'Nøglen sendes kun til Govees officielle Developer API. Ansøg om en nøgle i Govee Home (Profil → Indstillinger → Apply for API Key); Govee sender nøglen på e-mail. Kun én nøgle pr. konto er gyldig ad gangen. Cloud-styring er underlagt Govees API-ratebegrænsninger.',
                         'cloud.apiKeyLink': 'Govee Developer API',
@@ -562,9 +612,9 @@
                         'cloud.noDevices': 'Der blev ikke fundet kompatible cloud-enheder til denne API-nøgle.',
                         'cloud.loadFailed': 'Kunne ikke indlæse cloud-enheder.',
                         'cloud.needSave': 'Gem API-nøglen først, og opdater derefter cloud-enheder.',
-                        'cloud.scope': 'Cloud-handlinger vises kun for kompatible Govee Cloud-poster i enhedslisten. Govees API opdaterer måske ikke den separate status for hovedlys, baggrundsring eller blæser efter en kommando (set med H1310). Gendannelse bruger tilstanden, der blev læst ved start; hvis den mangler, gendanner "Tidligere tilstand" det modsatte af handlingen. Vælg Til, Fra eller Lad være under Avanceret for forudsigelig gendannelse.',
+                        'cloud.scope': 'Cloud-handlinger vises kun for kompatible Govee Cloud-poster i enhedslisten; farvetemperatur vises, når Govee rapporterer den funktion. Govees API opdaterer måske ikke den separate status for hovedlys, baggrundsring eller blæser efter en kommando (set med H1310). Gendannelse bruger tilstanden, der blev læst ved start; hvis den mangler, gendanner "Tidligere tilstand" det modsatte af handlingen. Vælg Til, Fra eller Lad være under Avanceret for forudsigelig gendannelse. Cloud-farvetemperatur ændrer kun farvetemperaturen og gendanner den rapporterede farve og strømtilstand.',
                         'cloud.actionNoActions': 'Der er ingen cloud-handlinger tilgængelige for denne enhed.',
-                        'cloud.actionDescription': 'Cloud-handlinger bruger Govees officielle API. Tilføj en separat LAN-regel for lysstyrke, farve eller lokale scener på samme lys.',
+                        'cloud.actionDescription': 'Cloud-handlinger bruger Govees officielle API. Farvetemperatur ændrer kun farvetemperaturen; lysstyrken ændres ikke. Tilføj en separat LAN-regel for lysstyrke, farve eller lokale scener på samme lys.',
                         'cloud.sceneLabel': 'Govee Home-scene',
                         'cloud.sceneDescription': 'Scenerne kommer fra Govees API og afhænger af den valgte enhed og Govee-konto.',
                         'cloud.sceneChoose': 'Vælg scene…',
@@ -602,6 +652,9 @@
                         'validation.dimRange': 'Regel {position}: "Dæmp til" skal være et tal mellem 1 og 100.',
                         'validation.restoreRange': 'Regel {position}: "Gendan til" skal være et tal mellem 1 og 100.',
                         'validation.colorInvalid': 'Regel {position} har en ugyldig farve.',
+                        'validation.colorTemperatureRange': 'Regel {position}: farvetemperatur skal være et helt tal mellem 1000 og 10000 K.',
+                        'validation.timeWindowMissing': 'Regel {position}: angiv både en start- og sluttid for tidsrummet.',
+                        'validation.timeWindowInvalid': 'Regel {position}: tidsrummet skal indeholde gyldige tidspunkter (TT:mm).',
                         'validation.sceneMissing': 'Regel {position} bruger en scene, men der er ingen lokal scene valgt til den valgte Govee-enhed.',
                         'validation.actionMissing': 'Regel {position} har ingen gyldig handling.',
                         'validation.cloudActionMissing': 'Regel {position} mangler en cloud-handling.',
@@ -837,6 +890,27 @@
                     return number >= minimum && number <= maximum ? number : null;
                 }
 
+                function parseTimeOfDay(value) {
+                    var match = /^\s*([01]?\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?\s*$/.exec(String(value || ''));
+
+                    if (!match) {
+                        return null;
+                    }
+
+                    return (parseInt(match[1], 10) * 60) + parseInt(match[2], 10);
+                }
+
+                function formatTimeOfDay(minutes) {
+                    var hours = Math.floor(minutes / 60);
+                    var mins = minutes % 60;
+                    return (hours < 10 ? '0' : '') + hours + ':' + (mins < 10 ? '0' : '') + mins;
+                }
+
+                function normalizeTimeOfDay(value, fallback) {
+                    var minutes = parseTimeOfDay(value);
+                    return minutes === null ? fallback : formatTimeOfDay(minutes);
+                }
+
                 function findDevice(ip) {
                     for (var i = 0; i < availableDevices.length; i++) {
                         if (sameIp(availableDevices[i].ip, ip)) {
@@ -1027,7 +1101,8 @@
                         supportsMainLight: normalized === 'cloudmainoff' || normalized === 'cloudmainon',
                         supportsBackgroundLight: normalized === 'cloudbackgroundoff' || normalized === 'cloudbackgroundon',
                         supportsFan: normalized === 'cloudfanoff' || normalized === 'cloudfanon',
-                        supportsScenes: normalized === 'cloudscene'
+                        supportsScenes: normalized === 'cloudscene',
+                        supportsColorTemperature: normalized === 'cloudcolortemperature'
                     };
                 }
 
@@ -1052,6 +1127,7 @@
                                 supportsBackgroundLight: flags.supportsBackgroundLight,
                                 supportsFan: flags.supportsFan,
                                 supportsScenes: flags.supportsScenes,
+                                supportsColorTemperature: flags.supportsColorTemperature,
                                 saved: true
                             };
                         }
@@ -1108,7 +1184,8 @@
                             supportsMainLight: !!device.supportsMainLight,
                             supportsBackgroundLight: !!device.supportsBackgroundLight,
                             supportsFan: !!device.supportsFan,
-                            supportsScenes: !!device.supportsScenes
+                            supportsScenes: !!device.supportsScenes,
+                            supportsColorTemperature: !!device.supportsColorTemperature
                         });
                     });
 
@@ -1126,7 +1203,7 @@
 
                 function isCloudPowerAction(value) {
                     var action = normalizeActionValue(value);
-                    return action !== '' && action !== 'cloudscene' && isCloudAction(action);
+                    return /^cloud(?:main|background|fan)(?:on|off)$/.test(action);
                 }
 
                 function syncSelectedDeviceDataset(row) {
@@ -1322,10 +1399,10 @@
                 function normalizeActionValue(value) {
                     var action = String(value || '').trim().toLowerCase();
                     var validActions = [
-                        'dim', 'color', 'scene', 'off',
+                        'dim', 'color', 'colortemperature', 'scene', 'off',
                         'cloudmainoff', 'cloudmainon',
                         'cloudbackgroundoff', 'cloudbackgroundon',
-                        'cloudfanoff', 'cloudfanon', 'cloudscene'
+                        'cloudfanoff', 'cloudfanon', 'cloudscene', 'cloudcolortemperature'
                     ];
 
                     return validActions.indexOf(action) >= 0 ? action : '';
@@ -1402,7 +1479,8 @@
                         device.supportsMainLight
                         || device.supportsBackgroundLight
                         || device.supportsFan
-                        || device.supportsScenes));
+                        || device.supportsScenes
+                        || device.supportsColorTemperature));
                 }
 
                 function populateActionSelect(row, preferredAction) {
@@ -1434,6 +1512,10 @@
                             addOption(select, 'cloudscene', t('rule.actionCloudScene'));
                         }
 
+                        if (device.supportsColorTemperature) {
+                            addOption(select, 'cloudcolortemperature', t('rule.actionCloudColorTemperature'));
+                        }
+
                         if (device.supportsMainLight) {
                             addOption(select, 'cloudmainoff', t('rule.actionCloudMainOff'));
                             addOption(select, 'cloudmainon', t('rule.actionCloudMainOn'));
@@ -1459,6 +1541,7 @@
 
                     addOption(select, 'dim', t('rule.actionDim'));
                     addOption(select, 'color', t('rule.actionColor'));
+                    addOption(select, 'colortemperature', t('rule.actionColorTemperature'));
                     addOption(select, 'scene', t('rule.actionScene'));
                     addOption(select, 'off', t('rule.actionOff'));
                     select.value = previous && !isCloudAction(previous) && hasSelectOption(select, previous)
@@ -1710,6 +1793,7 @@
                     var selected = getSelectedDevice(row);
                     var isCloud = selected && selected.kind === 'cloud';
                     var colorField = row.querySelector('[data-role="colorField"]');
+                    var colorTemperatureField = row.querySelector('[data-role="colorTemperatureField"]');
                     var sceneField = row.querySelector('[data-role="sceneField"]');
                     var dimField = row.querySelector('[data-role="dimField"]');
                     var restoreField = row.querySelector('[data-role="restoreField"]');
@@ -1728,8 +1812,16 @@
                         sceneField.style.display = !isCloud && action === 'scene' ? '' : 'none';
                     }
 
+                    if (colorTemperatureField) {
+                        colorTemperatureField.style.display = (isCloud ? action === 'cloudcolortemperature' : action === 'colortemperature')
+                            ? ''
+                            : 'none';
+                    }
+
                     if (dimField) {
-                        dimField.style.display = !isCloud && (action === 'dim' || action === 'color') ? '' : 'none';
+                        dimField.style.display = !isCloud && (action === 'dim' || action === 'color' || action === 'colortemperature')
+                            ? ''
+                            : 'none';
                     }
 
                     if (restoreField) {
@@ -1989,6 +2081,25 @@
                     colorField.appendChild(createElement('div', 'fieldDescription', t('rule.colorDescription')));
                     advancedContent.appendChild(colorField);
 
+                    var colorTemperatureField = createElement('div', 'goveeField');
+                    colorTemperatureField.setAttribute('data-role', 'colorTemperatureField');
+                    var colorTemperatureLabel = createElement('label', null, t('rule.colorTemperatureLabel'));
+                    var colorTemperatureInput = createEmbyInput('govee-color-temperature-' + index, 'number');
+                    colorTemperatureInput.setAttribute('data-role', 'colorTemperature');
+                    colorTemperatureInput.min = '1000';
+                    colorTemperatureInput.max = '10000';
+                    colorTemperatureInput.step = '100';
+                    colorTemperatureInput.value = String(
+                        parseIntegerInRange(mapping.ColorTemperatureK, 1000, 10000) || 4000);
+                    colorTemperatureLabel.htmlFor = colorTemperatureInput.id;
+                    colorTemperatureField.appendChild(colorTemperatureLabel);
+                    colorTemperatureField.appendChild(colorTemperatureInput);
+                    colorTemperatureField.appendChild(createElement(
+                        'div',
+                        'fieldDescription',
+                        t('rule.colorTemperatureDescription')));
+                    advancedContent.appendChild(colorTemperatureField);
+
                     var sceneField = createElement('div', 'goveeField');
                     sceneField.setAttribute('data-role', 'sceneField');
                     var sceneLabel = createElement('label', null, t('rule.sceneLabel'));
@@ -2101,6 +2212,59 @@
                     numbers.appendChild(enableBox);
 
                     grid.appendChild(numbers);
+
+                    var scheduleField = createElement('div', 'goveeSchedule');
+                    scheduleField.setAttribute('data-role', 'scheduleField');
+                    var scheduleToggle = createElement('label', 'goveeEnableBox');
+                    var scheduleCheckbox = createEmbyCheckbox('govee-time-window-enabled-' + index);
+                    scheduleCheckbox.setAttribute('data-role', 'timeWindowEnabled');
+                    scheduleCheckbox.checked = mapping.TimeWindowEnabled === true;
+                    scheduleToggle.appendChild(scheduleCheckbox);
+                    scheduleToggle.appendChild(createElement('span', null, t('rule.timeWindowEnabled')));
+                    scheduleField.appendChild(scheduleToggle);
+
+                    var scheduleTimes = createElement('div', 'goveeScheduleTimes');
+                    scheduleTimes.setAttribute('data-role', 'scheduleTimes');
+
+                    var activeFromField = createElement('div', 'goveeField');
+                    var activeFromLabel = createElement('label', null, t('rule.activeFromLabel'));
+                    var activeFromInput = createEmbyInput('govee-active-from-' + index, 'time');
+                    activeFromInput.setAttribute('data-role', 'activeFrom');
+                    activeFromInput.step = '60';
+                    activeFromInput.value = normalizeTimeOfDay(mapping.ActiveFrom, '08:00');
+                    activeFromLabel.htmlFor = activeFromInput.id;
+                    activeFromField.appendChild(activeFromLabel);
+                    activeFromField.appendChild(activeFromInput);
+                    scheduleTimes.appendChild(activeFromField);
+
+                    var activeToField = createElement('div', 'goveeField');
+                    var activeToLabel = createElement('label', null, t('rule.activeToLabel'));
+                    var activeToInput = createEmbyInput('govee-active-to-' + index, 'time');
+                    activeToInput.setAttribute('data-role', 'activeTo');
+                    activeToInput.step = '60';
+                    activeToInput.value = normalizeTimeOfDay(mapping.ActiveTo, '22:00');
+                    activeToLabel.htmlFor = activeToInput.id;
+                    activeToField.appendChild(activeToLabel);
+                    activeToField.appendChild(activeToInput);
+                    scheduleTimes.appendChild(activeToField);
+
+                    scheduleField.appendChild(scheduleTimes);
+                    scheduleField.appendChild(createElement(
+                        'div',
+                        'fieldDescription',
+                        t('rule.timeWindowDescription')));
+                    grid.appendChild(scheduleField);
+
+                    function syncScheduleInputs() {
+                        var enabled = scheduleCheckbox.checked;
+                        activeFromInput.disabled = !enabled;
+                        activeToInput.disabled = !enabled;
+                        scheduleTimes.classList.toggle('is-disabled', !enabled);
+                    }
+
+                    scheduleCheckbox.addEventListener('change', syncScheduleInputs);
+                    syncScheduleInputs();
+
                     row.appendChild(grid);
 
                     if (mapping.DeviceIp) {
@@ -2378,7 +2542,11 @@
                         var manualInput = row.querySelector('[data-role="manualIp"]');
                         var actionSelect = row.querySelector('[data-role="action"]');
                         var colorInput = row.querySelector('[data-role="color"]');
+                        var colorTemperatureInput = row.querySelector('[data-role="colorTemperature"]');
                         var sceneSelect = row.querySelector('[data-role="scene"]');
+                        var timeWindowCheckbox = row.querySelector('[data-role="timeWindowEnabled"]');
+                        var activeFromInput = row.querySelector('[data-role="activeFrom"]');
+                        var activeToInput = row.querySelector('[data-role="activeTo"]');
                         var userId = userSelect.value;
                         var selected = getSelectedDevice(row);
                         var isCloud = selected && selected.kind === 'cloud';
@@ -2412,9 +2580,9 @@
                         var cloudActions = [
                             'cloudmainoff', 'cloudmainon',
                             'cloudbackgroundoff', 'cloudbackgroundon',
-                            'cloudfanoff', 'cloudfanon', 'cloudscene'
+                            'cloudfanoff', 'cloudfanon', 'cloudscene', 'cloudcolortemperature'
                         ];
-                        var lanActions = ['dim', 'color', 'scene', 'off'];
+                        var lanActions = ['dim', 'color', 'colortemperature', 'scene', 'off'];
 
                         if (isCloud) {
                             if (cloudActions.indexOf(action) < 0) {
@@ -2427,7 +2595,7 @@
                         var dimInput = row.querySelector('[data-role="dim"]');
                         var dim = parsePercent(dimInput ? dimInput.value : '');
 
-                        if (!isCloud && (action === 'dim' || action === 'color') && dim === null) {
+                        if (!isCloud && (action === 'dim' || action === 'color' || action === 'colortemperature') && dim === null) {
                             return { error: t('validation.dimRange', { position: position }), focus: dimInput };
                         }
 
@@ -2438,6 +2606,23 @@
                         var colorHex = normalizeColorValue(colorInput ? colorInput.value : '');
                         if (!isCloud && action === 'color' && !/^#[0-9a-f]{6}$/i.test(colorHex)) {
                             return { error: t('validation.colorInvalid', { position: position }), focus: colorInput };
+                        }
+
+                        var colorTemperature = parseIntegerInRange(
+                            colorTemperatureInput ? colorTemperatureInput.value : '',
+                            1000,
+                            10000);
+                        var usesColorTemperature = action === 'colortemperature' || action === 'cloudcolortemperature';
+
+                        if (usesColorTemperature && colorTemperature === null) {
+                            return {
+                                error: t('validation.colorTemperatureRange', { position: position }),
+                                focus: colorTemperatureInput
+                            };
+                        }
+
+                        if (colorTemperature === null) {
+                            colorTemperature = 4000;
                         }
 
                         var sceneCode = parseInt(sceneSelect ? sceneSelect.value : '', 10);
@@ -2495,6 +2680,29 @@
                             }
                         }
 
+                        var timeWindowEnabled = !!(timeWindowCheckbox && timeWindowCheckbox.checked);
+                        var activeFromRaw = activeFromInput ? activeFromInput.value : '';
+                        var activeToRaw = activeToInput ? activeToInput.value : '';
+
+                        if (timeWindowEnabled) {
+                            if (!activeFromRaw || !activeToRaw) {
+                                return {
+                                    error: t('validation.timeWindowMissing', { position: position }),
+                                    focus: !activeFromRaw ? activeFromInput : activeToInput
+                                };
+                            }
+
+                            if (parseTimeOfDay(activeFromRaw) === null || parseTimeOfDay(activeToRaw) === null) {
+                                return {
+                                    error: t('validation.timeWindowInvalid', { position: position }),
+                                    focus: activeFromInput
+                                };
+                            }
+                        }
+
+                        var activeFrom = normalizeTimeOfDay(activeFromRaw, '08:00');
+                        var activeTo = normalizeTimeOfDay(activeToRaw, '22:00');
+
                         var knownDevice = isCloud ? null : findDevice(ip);
                         var deviceName = isCloud
                             ? cloudDevice.sku
@@ -2529,6 +2737,7 @@
                             CloudDeviceName: isCloud ? (cloudDevice.name || cloudDevice.sku) : '',
                             Action: action,
                             ColorHex: colorHex,
+                            ColorTemperatureK: colorTemperature,
                             SceneCode: isCloud ? 0 : sceneCode,
                             CloudRestoreMode: isCloud ? cloudRestoreMode : 'previous',
                             CloudSceneType: isCloud && action === 'cloudscene' ? cloudSceneType : '',
@@ -2537,6 +2746,9 @@
                             CloudSceneName: isCloud && action === 'cloudscene' ? cloudSceneName : '',
                             DimBrightness: dim,
                             RestoreBrightness: restore,
+                            TimeWindowEnabled: timeWindowEnabled,
+                            ActiveFrom: activeFrom,
+                            ActiveTo: activeTo,
                             Enabled: row.querySelector('[data-role="enabled"]').checked
                         });
                     }
