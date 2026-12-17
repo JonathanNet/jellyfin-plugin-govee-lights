@@ -288,9 +288,10 @@
                             <span data-i18n="onlyWhenOn.label">Act only when the light is on</span>
                         </label>
                         <div class="fieldDescription" data-i18n="onlyWhenOn.description">
-                            When enabled, the rule is skipped if the device reports that it is off. For cloud actions, Govee's
-                            whole-device power state is checked. When disabled, the rule is still applied when the device reports
-                            off.
+                            When enabled, the rule is skipped if the device reports that it is off. For cloud color-temperature
+                            and scene actions, a reported main-light-off state also counts as off; other cloud actions use
+                            Govee's whole-device power state. When disabled, rules are still applied when the device reports
+                            off and may turn it on.
                         </div>
                     </div>
 
@@ -398,7 +399,7 @@
                         'restoreDelay.label': 'Restoration delay (ms)',
                         'restoreDelay.description': 'A short delay prevents the light from flickering at the next episode. Recommended: 750.',
                         'onlyWhenOn.label': 'Act only when the light is on',
-                        'onlyWhenOn.description': 'When enabled, the rule is skipped if the device reports that it is off. For cloud actions, Govee\'s whole-device power state is checked. When disabled, the rule is still applied when the device reports off.',
+                        'onlyWhenOn.description': 'When enabled, the rule is skipped if the device reports that it is off. For cloud color-temperature and scene actions, a reported main-light-off state also counts as off; other cloud actions use Govee\'s whole-device power state. When disabled, rules are still applied when the device reports off and may turn it on.',
                         'restorePrevious.label': 'Restore previous brightness',
                         'restorePrevious.description': 'The previous brightness is restored when playback pauses or stops. For Color, Color temperature and Scene actions, the previous color is also restored when it can be read; Turn off restores the previous power state. If brightness cannot be read from the device, the "Restore to" value in the rule is used. Cloud scenes restore the brightness, color and power state Govee reports. Cloud color temperature restores the reported color and power state.',
                         'rules.title': 'User rules',
@@ -479,7 +480,7 @@
                         'cloud.noDevices': 'No compatible cloud devices were returned for this API key.',
                         'cloud.loadFailed': 'Could not load cloud devices.',
                         'cloud.needSave': 'Save the API key first, then refresh cloud devices.',
-                        'cloud.scope': 'Cloud actions appear only for compatible Govee Cloud entries in the device list; color temperature appears when Govee reports that capability. Govee\'s API may not update the separate main-light, background-ring, or fan switch state after a command (observed with H1310). Restore uses the state read at the start; if it is unavailable, the previous-state option uses the opposite of the action. Choose On, Off, or Leave as is under Advanced for predictable restores. Cloud color temperature changes only the color temperature and restores the reported color and power state.',
+                        'cloud.scope': 'Cloud actions appear only for compatible Govee Cloud entries in the device list; color temperature appears when Govee reports that capability. Govee\'s API may not update the separate main-light, background-ring, or fan switch state after a command (observed with H1310). Restore uses the state read at the start; if it is unavailable, the previous-state option uses the opposite of the action. Choose On, Off, or Leave as is under Advanced for predictable restores. Cloud color temperature changes only the color temperature and restores the reported color and power state; a main light that was off stays off.',
                         'cloud.actionNoActions': 'No cloud actions are available for this device.',
                         'cloud.actionDescription': 'Cloud actions use the official Govee API. Color temperature changes only the color temperature; brightness is left alone. Add a separate LAN rule for brightness, color, or local scenes on the same light.',
                         'cloud.sceneLabel': 'Govee Home scene',
@@ -563,7 +564,7 @@
                         'restoreDelay.label': 'Forsinkelse før gendannelse (ms)',
                         'restoreDelay.description': 'En kort forsinkelse undgår, at lyset blinker ved næste afsnit eller episode. Anbefalet: 750.',
                         'onlyWhenOn.label': 'Handl kun, når lyset er tændt',
-                        'onlyWhenOn.description': 'Når den er slået til, springes reglen over, hvis enheden rapporterer, at den er slukket. For cloud-handlinger kontrolleres Govees strømtilstand for hele enheden. Når den er slået fra, anvendes reglen stadig, når enheden rapporterer slukket.',
+                        'onlyWhenOn.description': 'Når den er slået til, springes reglen over, hvis enheden rapporterer, at den er slukket. For cloud-farvetemperatur og -scener tæller et rapporteret slukket hovedlys også som slukket; andre cloud-handlinger bruger Govees strømtilstand for hele enheden. Når den er slået fra, anvendes reglerne stadig, når enheden rapporterer slukket, og kan tænde den.',
                         'restorePrevious.label': 'Gendan den tidligere lysstyrke',
                         'restorePrevious.description': 'Den tidligere lysstyrke gendannes, når afspilningen pauser eller stopper. For Farve-, Farvetemperatur- og Scene-handlinger gendannes den tidligere farve også, når den kan aflæses; Sluk gendanner den tidligere strømtilstand. Hvis lysstyrken ikke kan aflæses fra enheden, bruges værdien "Gendan til" i reglen. Cloud-scener gendanner den lysstyrke, farve og strømtilstand, som Govee rapporterer. Cloud-farvetemperatur gendanner den rapporterede farve og strømtilstand.',
                         'rules.title': 'Brugerregler',
@@ -644,7 +645,7 @@
                         'cloud.noDevices': 'Der blev ikke fundet kompatible cloud-enheder til denne API-nøgle.',
                         'cloud.loadFailed': 'Kunne ikke indlæse cloud-enheder.',
                         'cloud.needSave': 'Gem API-nøglen først, og opdater derefter cloud-enheder.',
-                        'cloud.scope': 'Cloud-handlinger vises kun for kompatible Govee Cloud-poster i enhedslisten; farvetemperatur vises, når Govee rapporterer den funktion. Govees API opdaterer måske ikke den separate status for hovedlys, baggrundsring eller blæser efter en kommando (set med H1310). Gendannelse bruger tilstanden, der blev læst ved start; hvis den mangler, gendanner "Tidligere tilstand" det modsatte af handlingen. Vælg Til, Fra eller Lad være under Avanceret for forudsigelig gendannelse. Cloud-farvetemperatur ændrer kun farvetemperaturen og gendanner den rapporterede farve og strømtilstand.',
+                        'cloud.scope': 'Cloud-handlinger vises kun for kompatible Govee Cloud-poster i enhedslisten; farvetemperatur vises, når Govee rapporterer den funktion. Govees API opdaterer måske ikke den separate status for hovedlys, baggrundsring eller blæser efter en kommando (set med H1310). Gendannelse bruger tilstanden, der blev læst ved start; hvis den mangler, gendanner "Tidligere tilstand" det modsatte af handlingen. Vælg Til, Fra eller Lad være under Avanceret for forudsigelig gendannelse. Cloud-farvetemperatur ændrer kun farvetemperaturen og gendanner den rapporterede farve og strømtilstand; et hovedlys, der var slukket, forbliver slukket.',
                         'cloud.actionNoActions': 'Der er ingen cloud-handlinger tilgængelige for denne enhed.',
                         'cloud.actionDescription': 'Cloud-handlinger bruger Govees officielle API. Farvetemperatur ændrer kun farvetemperaturen; lysstyrken ændres ikke. Tilføj en separat LAN-regel for lysstyrke, farve eller lokale scener på samme lys.',
                         'cloud.sceneLabel': 'Govee Home-scene',

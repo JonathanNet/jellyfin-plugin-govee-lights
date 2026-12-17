@@ -455,11 +455,15 @@ public sealed class GoveeCloudPlaybackService : BackgroundService
             return;
         }
 
-        if (config.OnlyWhenLightIsOn && cloudState.PowerOn == false)
+        var lightIsKnownOff = desired.Kind == CloudActionKind.Power
+            ? cloudState.PowerOn == false
+            : cloudState.IsLightKnownOff();
+
+        if (config.OnlyWhenLightIsOn && lightIsKnownOff)
         {
             state.SkipUntil = DateTimeOffset.UtcNow.Add(ConditionRetryDelay);
             _logger.LogDebug(
-                "Govee cloud device {DeviceId} reports off; skipping {Action}.",
+                "Govee cloud device {DeviceId} reports the light off; skipping {Action}.",
                 state.Target.DeviceId,
                 desired.Signature);
             return;
@@ -731,6 +735,22 @@ public sealed class GoveeCloudPlaybackService : BackgroundService
             return;
         }
 
+        if (original.MainLightOn == false)
+        {
+            await _cloudClient.SetComponentPowerAsync(
+                apiKey,
+                state.Target.Sku,
+                state.Target.DeviceId,
+                CloudPowerComponent.MainLight,
+                false,
+                cancellationToken).ConfigureAwait(false);
+
+            _logger.LogInformation(
+                "Restored Govee cloud main light on {DeviceId} to its previous off state.",
+                state.Target.DeviceId);
+            return;
+        }
+
         if (original.ColorTemperatureK is > 0)
         {
             await _cloudClient.SetColorTemperatureAsync(
@@ -840,6 +860,21 @@ public sealed class GoveeCloudPlaybackService : BackgroundService
         _logger.LogInformation(
             "Restored previous light state on Govee cloud device {DeviceId}.",
             state.Target.DeviceId);
+
+        if (original.MainLightOn == false)
+        {
+            await _cloudClient.SetComponentPowerAsync(
+                apiKey,
+                state.Target.Sku,
+                state.Target.DeviceId,
+                CloudPowerComponent.MainLight,
+                false,
+                cancellationToken).ConfigureAwait(false);
+
+            _logger.LogInformation(
+                "Restored Govee cloud main light on {DeviceId} to its previous off state.",
+                state.Target.DeviceId);
+        }
     }
 
     private static void UpdateRestoreSettings(CloudRuntimeState state, DesiredCloudAction desired)

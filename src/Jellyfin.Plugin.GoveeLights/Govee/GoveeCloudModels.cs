@@ -311,6 +311,19 @@ public sealed class GoveeCloudState
             _ => null
         };
     }
+
+    /// <summary>
+    /// Gets a value indicating whether Govee reports the light off, either
+    /// through the whole-device power state or a separate main-light state.
+    /// </summary>
+    /// <returns>
+    /// <c>true</c> when a reported power state is off; <c>false</c> when it is
+    /// reported on or when neither state is reported.
+    /// </returns>
+    public bool IsLightKnownOff()
+    {
+        return PowerOn == false || MainLightOn == false;
+    }
 }
 
 /// <summary>

@@ -1,7 +1,7 @@
 ---
 name: "Govee Lights"
 guid: "6f1c1a2e-4b0d-45c8-9e57-3e2d8a7b9c10"
-version: "1.4.0.0"
+version: "1.4.1.0"
 targetAbi: "12.0.0.0"
 framework: "net10.0"
 overview: "Playback-aware Govee LAN control with optional official Govee Cloud actions for Jellyfin 12."
@@ -14,22 +14,22 @@ description: >
   local time; overnight windows are supported. An optional Govee Developer API
   key adds cloud controls for compatible devices: separate main-light,
   background-ring and fan power toggles, Govee Home scenes and color
-  temperature. Each rule can optionally be limited to one Jellyfin client. The
-  configuration page includes a Test rule button that applies a rule's current
-  action briefly and always restores the previous state, so rules can be tested
-  without starting playback. The configuration page is available in English and
-  Danish.
+  temperature. Cloud color-temperature and scene rules also consider Govee's
+  reported main-light state for "Act only when the light is on". Each rule can
+  optionally be limited to one Jellyfin client. The configuration page includes
+  a Test rule button that applies a rule's current action briefly and always
+  restores the previous state, so rules can be tested without starting
+  playback. The configuration page is available in English and Danish.
 category: "General"
 owner: "JonathanNet"
 artifacts:
   - "Jellyfin.Plugin.GoveeLights.dll"
 changelog: >
-  Adds a Test rule button to every LAN and cloud rule. It applies the current,
-  possibly unsaved, rule action for about three seconds and then always restores
-  the previous state. It works without playback and reports whether the rule is
-  inactive, outside its time window, or the plugin is disabled; "Act only when
-  the light is on" is still respected. Tests are refused while the device is
-  controlled by an active rule or another test. Cloud power tests restore the
-  previous component state even when the rule is set to "Leave as is". Cloud
-  tests use the saved API key; save a changed key first. Updates the
-  English/Danish configuration page, validation, documentation and screenshots.
+  Fixes an H1310-style cloud color-temperature issue where a light that was off
+  could turn on at playback start. Cloud color-temperature and scene rules now
+  also treat Govee's reported main-light-off state as off when "Act only when
+  the light is on" is enabled. Cloud color temperature restores a previously
+  off main light to off on pause/stop, including when the light-on guard is
+  disabled. Updates the English/Danish configuration page wording,
+  documentation and screenshots; tests verify 16:00-22:00 time-window filtering
+  and the off-light guards.
