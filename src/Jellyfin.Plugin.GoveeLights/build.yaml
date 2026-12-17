@@ -1,7 +1,7 @@
 ---
 name: "Govee Lights"
 guid: "6f1c1a2e-4b0d-45c8-9e57-3e2d8a7b9c10"
-version: "1.4.1.0"
+version: "1.5.0.0"
 targetAbi: "12.0.0.0"
 framework: "net10.0"
 overview: "Playback-aware Govee LAN control with optional official Govee Cloud actions for Jellyfin 12."
@@ -19,17 +19,16 @@ description: >
   optionally be limited to one Jellyfin client. The configuration page includes
   a Test rule button that applies a rule's current action briefly and always
   restores the previous state, so rules can be tested without starting
-  playback. The configuration page is available in English and Danish.
+  playback. The plugin adds a GoveeLights entry in the left sidebar under
+  Plugins that opens the configuration page directly. The configuration page is
+  available in English and Danish.
 category: "General"
 owner: "JonathanNet"
 artifacts:
   - "Jellyfin.Plugin.GoveeLights.dll"
 changelog: >
-  Fixes an H1310-style cloud color-temperature issue where a light that was off
-  could turn on at playback start. Cloud color-temperature and scene rules now
-  also treat Govee's reported main-light-off state as off when "Act only when
-  the light is on" is enabled. Cloud color temperature restores a previously
-  off main light to off on pause/stop, including when the light-on guard is
-  disabled. Updates the English/Danish configuration page wording,
-  documentation and screenshots; tests verify 16:00-22:00 time-window filtering
-  and the off-light guards.
+  Adds GoveeLights to the Plugins section of Jellyfin's left admin sidebar. The
+  entry opens the plugin configuration page directly and uses a lightbulb icon.
+  The existing Govee Lights entry under Dashboard/Plugins and the
+  configuration route continue to work. Updates the English and Danish
+  documentation and screenshots.

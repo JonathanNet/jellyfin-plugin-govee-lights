@@ -31,6 +31,7 @@ The configuration page follows Jellyfin's interface language and is available in
 - Refresh cloud devices, test a cloud device's reported state, and see clear error messages. The plugin backs off and retries when Govee reports rate limits.
 - **Test device** shows whether a LAN device responds and whether it is on, or the cloud-reported state for a cloud device.
 - **Test rule** applies one rule's current, possibly unsaved, action for about 3 seconds and restores the previous state. It reports when the rule is inactive or outside its time window; cloud power tests restore even when the rule is set to **Leave as is**.
+- **GoveeLights** in the left sidebar under **Plugins** opens the configuration page directly.
 - English and Danish configuration page, following Jellyfin's interface language.
 - Restores changed lights when the plugin is disabled or Jellyfin is shut down gracefully.
 - Only administrators can call the plugin's API endpoints.
@@ -69,9 +70,11 @@ Only needed if you want cloud actions. LAN rules keep working without them.
    ```
 
 3. Save and open the **Catalog** tab. **Govee Lights** appears under **General** with its own image.
-4. Install version `1.4.1.0` and restart Jellyfin when prompted.
+4. Install version `1.5.0.0` and restart Jellyfin when prompted.
 
 The repository files are served from the public GitHub repository [JonathanNet/jellyfin-plugin-govee-lights](https://github.com/JonathanNet/jellyfin-plugin-govee-lights). Jellyfin must be able to reach `raw.githubusercontent.com`.
+
+After restarting, open **GoveeLights** in the left sidebar under **Plugins**.
 
 ### From the provided package
 
@@ -80,7 +83,7 @@ The repository files are served from the public GitHub repository [JonathanNet/j
    - Windows (installer): `C:\ProgramData\Jellyfin\Server\plugins\`
    - Linux (package): `/var/lib/jellyfin/plugins/`
    - Docker: `/config/plugins/`
-3. Create the folder `plugins/Govee Lights` if it does not exist, then extract the **contents** of `Jellyfin.Plugin.GoveeLights_1.4.1.0.zip` into that folder so the path becomes:
+3. Create the folder `plugins/Govee Lights` if it does not exist, then extract the **contents** of `Jellyfin.Plugin.GoveeLights_1.5.0.0.zip` into that folder so the path becomes:
 
    ```text
    plugins/Govee Lights/Jellyfin.Plugin.GoveeLights.dll
@@ -88,7 +91,7 @@ The repository files are served from the public GitHub repository [JonathanNet/j
 
    The zip is flat at the root. You can also create the `Govee Lights` folder yourself and copy `dist/Jellyfin.Plugin.GoveeLights.dll` into it.
 4. Start Jellyfin.
-5. Go to **Dashboard → Plugins → Govee Lights** and open the settings.
+5. Open **GoveeLights** in the left sidebar under **Plugins**, or go to **Dashboard → Plugins → Govee Lights**, and open the settings.
 
 ### From source
 
@@ -110,7 +113,7 @@ The built DLL is then located at `src/Jellyfin.Plugin.GoveeLights/bin/Release/ne
 
 ## Configuration
 
-1. Open **Dashboard → Plugins → Govee Lights**.
+1. Open **GoveeLights** in the left sidebar under **Plugins**, or go to **Dashboard → Plugins → Govee Lights**.
 2. Keep **Enable Govee Lights** enabled.
 3. Choose **Fade duration (ms)** and **Restoration delay (ms)** (the defaults work for most setups).
 4. For LAN devices, click **Scan for devices**. Devices with LAN Control enabled appear in the rule's device list.
@@ -429,6 +432,7 @@ Konfigurationssiden findes på **dansk** og **engelsk** og følger Jellyfins spr
 - Opdatér cloud-enheder, test en cloud-enheds rapporterede tilstand, og se tydelige fejlmeddelelser. Plugin'et venter og prøver igen, når Govee rapporterer rate limits.
 - **Test enhed** viser, om en LAN-enhed svarer og er tændt, eller den cloud-rapporterede tilstand for en cloud-enhed.
 - **Test regel** anvender én regels aktuelle, muligvis usavede, handling i ca. 3 sekunder og gendanner derefter den tidligere tilstand. Den viser, hvis reglen er inaktiv eller uden for sit tidsrum; cloud-strømteste gendanner, selv når reglen er sat til **Lad være**.
+- **GoveeLights** i venstre sidebjælke under **Plugins** åbner konfigurationssiden direkte.
 - Konfigurationsside på dansk og engelsk, som følger Jellyfins sprogvalg.
 - Gendanner ændrede lys, når plugin'et deaktiveres, eller Jellyfin lukkes kontrolleret.
 - Kun administratorer kan kalde plugin'ets API-endpoints.
@@ -467,9 +471,11 @@ Kun nødvendigt, hvis du vil bruge cloud-handlinger. LAN-regler virker fortsat u
    ```
 
 3. Gem, og åbn fanen **Catalog**. **Govee Lights** vises under **General** med sit eget billede.
-4. Installer version `1.4.1.0`, og genstart Jellyfin, når du bliver bedt om det.
+4. Installer version `1.5.0.0`, og genstart Jellyfin, når du bliver bedt om det.
 
 Repository-filerne ligger i det offentlige GitHub-repository [JonathanNet/jellyfin-plugin-govee-lights](https://github.com/JonathanNet/jellyfin-plugin-govee-lights). Jellyfin skal kunne nå `raw.githubusercontent.com`.
+
+Efter genstart åbnes **GoveeLights** i venstre sidebjælke under **Plugins**.
 
 ### Fra den medfølgende pakke
 
@@ -478,7 +484,7 @@ Repository-filerne ligger i det offentlige GitHub-repository [JonathanNet/jellyf
    - Windows (installer): `C:\ProgramData\Jellyfin\Server\plugins\`
    - Linux (pakke): `/var/lib/jellyfin/plugins/`
    - Docker: `/config/plugins/`
-3. Opret mappen `plugins/Govee Lights`, hvis den ikke findes, og udpak **indholdet** af `Jellyfin.Plugin.GoveeLights_1.4.1.0.zip` i mappen, så stien bliver:
+3. Opret mappen `plugins/Govee Lights`, hvis den ikke findes, og udpak **indholdet** af `Jellyfin.Plugin.GoveeLights_1.5.0.0.zip` i mappen, så stien bliver:
 
    ```text
    plugins/Govee Lights/Jellyfin.Plugin.GoveeLights.dll
@@ -486,7 +492,7 @@ Repository-filerne ligger i det offentlige GitHub-repository [JonathanNet/jellyf
 
    Zip-filen har filerne i roden. Du kan også selv oprette mappen `Govee Lights` og kopiere `dist/Jellyfin.Plugin.GoveeLights.dll` ind i den.
 4. Start Jellyfin.
-5. Gå til **Dashboard → Plugins → Govee Lights** og åbn indstillingerne.
+5. Åbn **GoveeLights** i venstre sidebjælke under **Plugins**, eller gå til **Dashboard → Plugins → Govee Lights**, og åbn indstillingerne.
 
 ### Fra kildekoden
 
@@ -508,7 +514,7 @@ Den byggede DLL ligger herefter i `src/Jellyfin.Plugin.GoveeLights/bin/Release/n
 
 ## Opsætning
 
-1. Åbn **Dashboard → Plugins → Govee Lights**.
+1. Åbn **GoveeLights** i venstre sidebjælke under **Plugins**, eller gå til **Dashboard → Plugins → Govee Lights**.
 2. Lad **Aktivér Govee Lights** være slået til.
 3. Vælg **Overgangstid (ms)** og **Forsinkelse før gendannelse (ms)** (standarderne passer de fleste).
 4. Til LAN-enheder: tryk på **Scan efter enheder**. Enheder med LAN Control slået til vises i reglernes enhedsliste.
