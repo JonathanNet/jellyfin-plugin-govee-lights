@@ -4,10 +4,38 @@ using Jellyfin.Plugin.GoveeLights.Configuration;
 namespace Jellyfin.Plugin.GoveeLights.Services;
 
 /// <summary>
-/// Evaluates the optional per-rule time-of-day window using the server's local time.
+/// Evaluates the optional per-rule time-of-day window using the configured
+/// time-window time zone, or the server's local time zone when none is selected.
 /// </summary>
 internal static class RuleSchedule
 {
+    /// <summary>
+    /// Gets the current time in the time zone used for rule time windows.
+    /// </summary>
+    /// <param name="config">Plugin configuration containing the optional time-zone id.</param>
+    /// <returns>Current time in the configured time zone, or server local time.</returns>
+    public static DateTimeOffset GetTimeWindowNow(PluginConfiguration config)
+    {
+        var nowUtc = DateTimeOffset.UtcNow;
+        var timeZoneId = config.TimeWindowTimeZone?.Trim();
+
+        if (string.IsNullOrEmpty(timeZoneId))
+        {
+            return nowUtc.ToLocalTime();
+        }
+
+        try
+        {
+            var timeZone = TimeZoneInfo.FindSystemTimeZoneById(timeZoneId);
+            return TimeZoneInfo.ConvertTime(nowUtc, timeZone);
+        }
+        catch (Exception ex) when (ex is TimeZoneNotFoundException or InvalidTimeZoneException)
+        {
+            // Keep the server-local behavior for an unrecognized saved value.
+            return nowUtc.ToLocalTime();
+        }
+    }
+
     /// <summary>
     /// Returns whether a rule's configured time window includes the supplied local time.
     /// </summary>

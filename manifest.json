@@ -2,12 +2,20 @@
     {
         "guid":  "6f1c1a2e-4b0d-45c8-9e57-3e2d8a7b9c10",
         "name":  "Govee Lights",
-        "description":  "Controls Govee lights while a selected Jellyfin user is playing. LAN is the default and needs no cloud account or API key: rules can dim, set a color, set a color temperature, activate a locally supported scene, or turn the device off, and restore the previous state when playback pauses or stops. Each rule can optionally run only during a time-of-day window using Jellyfin server local time. An optional Govee Developer API key adds cloud controls for compatible devices: separate main-light, background-ring and fan power toggles, Govee Home scenes and color temperature. Cloud color-temperature and scene rules also consider Govee-reported main-light state for the light-on guard. Each rule can optionally be limited to one Jellyfin client, and each rule can be tested from the configuration page. GoveeLights also appears in the left admin sidebar under Plugins and opens the configuration page directly. The configuration page is available in English and Danish.",
+        "description":  "Controls Govee lights while a selected Jellyfin user is playing. LAN is the default and needs no cloud account or API key: rules can dim, set a color, set a color temperature, activate a locally supported scene, or turn the device off, and restore the previous state when playback pauses or stops. Each rule can optionally run only during a time-of-day window in a selected IANA time zone, with Jellyfin server local time as the default. An optional Govee Developer API key adds cloud controls for compatible devices: separate main-light, background-ring and fan power toggles, Govee Home scenes and color temperature. Cloud color-temperature and scene rules also consider Govee-reported main-light state for the light-on guard. Rule state is read fresh before applying a rule. Each rule can optionally be limited to one Jellyfin client, and each rule can be tested from the configuration page. GoveeLights also appears in the left admin sidebar under Plugins and opens the configuration page directly. The configuration page is available in English and Danish.",
         "overview":  "Playback-aware Govee LAN control with optional official Govee Cloud actions for Jellyfin 12.",
         "owner":  "JonathanNet",
         "category":  "General",
         "imageUrl":  "https://raw.githubusercontent.com/JonathanNet/jellyfin-plugin-govee-lights/main/docs/govee-lights-banner.png",
         "versions":  [
+                         {
+                             "version":  "1.6.0.0",
+                             "changelog":  "Adds a \"Time zone for rule time windows\" setting. Rule windows default to server local time, and can now use an IANA zone such as Europe/Copenhagen on a UTC-hosted Jellyfin server. Rules now request a fresh device state before applying instead of using the short state cache. When \"Act only when the light is on\" is enabled, a LAN rule waits for a fresh status answer rather than acting on a cached on state. Updates the English/Danish configuration page, documentation and screenshots.",
+                             "targetAbi":  "12.0.0.0",
+                             "sourceUrl":  "https://raw.githubusercontent.com/JonathanNet/jellyfin-plugin-govee-lights/main/dist/Jellyfin.Plugin.GoveeLights_1.6.0.0.zip",
+                             "checksum":  "fd6fcfc679657a8f10651f3dc2894a16",
+                             "timestamp":  "2026-12-17T15:12:42Z"
+                         },
                          {
                              "version":  "1.5.0.0",
                              "changelog":  "Adds GoveeLights to the Plugins section of Jellyfin left admin sidebar. The entry opens the plugin configuration page directly and uses a lightbulb icon. The existing Govee Lights entry under Dashboard/Plugins and the configuration route continue to work. Updates the English and Danish documentation and screenshots.",

@@ -97,7 +97,7 @@ public sealed class GoveeCloudPlaybackService : BackgroundService
         var outcome = new RuleTestOutcome
         {
             HoldMs = (int)RuleTestHoldDuration.TotalMilliseconds,
-            WithinTimeWindow = RuleSchedule.IsActive(mapping, DateTimeOffset.Now),
+            WithinTimeWindow = RuleSchedule.IsActive(mapping, RuleSchedule.GetTimeWindowNow(config)),
             RuleEnabled = mapping.Enabled,
             PluginEnabled = config.Enabled
         };
@@ -263,7 +263,7 @@ public sealed class GoveeCloudPlaybackService : BackgroundService
         var enabled = config.Enabled;
         var apiKey = config.CloudApiKey?.Trim();
         var hasApiKey = !string.IsNullOrWhiteSpace(apiKey);
-        var localNow = DateTimeOffset.Now;
+        var localNow = RuleSchedule.GetTimeWindowNow(config);
 
         var activeGroups = new Dictionary<string, List<CloudMappingAction>>(StringComparer.OrdinalIgnoreCase);
 
@@ -633,7 +633,7 @@ public sealed class GoveeCloudPlaybackService : BackgroundService
             apiKey,
             target.Sku,
             target.DeviceId,
-            false,
+            true,
             cancellationToken).ConfigureAwait(false);
 
         passStates[target.DeviceId] = state;

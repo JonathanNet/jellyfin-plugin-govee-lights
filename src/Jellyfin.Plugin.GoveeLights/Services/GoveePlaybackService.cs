@@ -96,7 +96,7 @@ public sealed class GoveePlaybackService : BackgroundService
         var outcome = new RuleTestOutcome
         {
             HoldMs = (int)RuleTestHoldDuration.TotalMilliseconds,
-            WithinTimeWindow = RuleSchedule.IsActive(mapping, DateTimeOffset.Now),
+            WithinTimeWindow = RuleSchedule.IsActive(mapping, RuleSchedule.GetTimeWindowNow(config)),
             RuleEnabled = mapping.Enabled,
             PluginEnabled = config.Enabled
         };
@@ -224,7 +224,7 @@ public sealed class GoveePlaybackService : BackgroundService
         var enabled = config.Enabled;
 
         var mappingsByIp = new Dictionary<string, List<GoveeMapping>>(StringComparer.OrdinalIgnoreCase);
-        var localNow = DateTimeOffset.Now;
+        var localNow = RuleSchedule.GetTimeWindowNow(config);
 
         if (enabled)
         {
@@ -398,6 +398,16 @@ public sealed class GoveePlaybackService : BackgroundService
             if (queryDevice)
             {
                 deviceState = await _lanClient.GetStateAsync(ip, StateQueryTimeout, cancellationToken).ConfigureAwait(false);
+
+                if (deviceState is null && config.OnlyWhenLightIsOn)
+                {
+                    state.SkipUntil = DateTimeOffset.UtcNow.AddSeconds(2);
+                    _logger.LogDebug(
+                        "Govee device {Ip} did not report its state; skipping {Action} because a light-on guard is enabled.",
+                        ip,
+                        desired.Action);
+                    return;
+                }
             }
 
             deviceState ??= _lanClient.GetCachedState(ip);

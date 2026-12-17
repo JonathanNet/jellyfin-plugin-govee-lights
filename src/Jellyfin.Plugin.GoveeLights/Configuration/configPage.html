@@ -309,6 +309,16 @@
                         </div>
                     </div>
 
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="TimeWindowTimeZone" data-i18n="timeZone.label">Time zone for rule time windows</label>
+                        <select id="TimeWindowTimeZone" class="emby-select-withcolor emby-select"></select>
+                        <div class="fieldDescription" data-i18n="timeZone.description">
+                            The time zone used by each rule's "Only during a time window" setting. Server local time uses
+                            the Jellyfin server's clock; choose your own zone, for example Europe/Copenhagen, when the
+                            server runs in UTC or another time zone.
+                        </div>
+                    </div>
+
                     <div class="verticalSection">
                         <div class="sectionTitleContainer">
                             <h2 class="sectionTitle" data-i18n="cloud.title">Govee Cloud (optional)</h2>
@@ -402,6 +412,9 @@
                         'onlyWhenOn.description': 'When enabled, the rule is skipped if the device reports that it is off. For cloud color-temperature and scene actions, a reported main-light-off state also counts as off; other cloud actions use Govee\'s whole-device power state. When disabled, rules are still applied when the device reports off and may turn it on.',
                         'restorePrevious.label': 'Restore previous brightness',
                         'restorePrevious.description': 'The previous brightness is restored when playback pauses or stops. For Color, Color temperature and Scene actions, the previous color is also restored when it can be read; Turn off restores the previous power state. If brightness cannot be read from the device, the "Restore to" value in the rule is used. Cloud scenes restore the brightness, color and power state Govee reports. Cloud color temperature restores the reported color and power state.',
+                        'timeZone.label': 'Time zone for rule time windows',
+                        'timeZone.description': 'The time zone used by each rule\'s "Only during a time window" setting. Server local time uses the Jellyfin server\'s clock; choose your own zone, for example Europe/Copenhagen, when the server runs in UTC or another time zone.',
+                        'timeZone.serverLocal': 'Server local time (default)',
                         'rules.title': 'User rules',
                         'rules.description': 'When a user is playing (and not paused), the rule performs its selected action. LAN rules can dim, set color, set color temperature, use local scenes or turn off. Cloud rules can control separate ceiling-light zones, fan power, color temperature and Govee Home scenes. Each rule can optionally run only during a time-of-day window; outside that window it restores the previous state. When the user pauses or stops, the previous state is restored. If several users are linked to the same device, the light is restored only when none of them is playing. If a rule has a specific Jellyfin device selected, the rule reacts only when that client is playing.',
                         'rules.scan': 'Scan for devices',
@@ -451,7 +464,7 @@
                         'rule.timeWindowEnabled': 'Only during a time window',
                         'rule.activeFromLabel': 'Active from',
                         'rule.activeToLabel': 'Active to',
-                        'rule.timeWindowDescription': 'Optional. Uses the Jellyfin server\'s local time. The start time is included and the end time is excluded. A start later than the end spans midnight; equal start and end times mean all day.',
+                        'rule.timeWindowDescription': 'Optional. Uses the selected time-window time zone (server local time by default). The start time is included and the end time is excluded. A start later than the end spans midnight; equal start and end times mean all day.',
                         'rule.sceneLabel': 'Local scene',
                         'rule.sceneDescription': 'Only locally supported scenes for the selected Govee device are listed. Local scene support is experimental.',
                         'rule.sceneChoose': 'Choose scene…',
@@ -567,6 +580,9 @@
                         'onlyWhenOn.description': 'Når den er slået til, springes reglen over, hvis enheden rapporterer, at den er slukket. For cloud-farvetemperatur og -scener tæller et rapporteret slukket hovedlys også som slukket; andre cloud-handlinger bruger Govees strømtilstand for hele enheden. Når den er slået fra, anvendes reglerne stadig, når enheden rapporterer slukket, og kan tænde den.',
                         'restorePrevious.label': 'Gendan den tidligere lysstyrke',
                         'restorePrevious.description': 'Den tidligere lysstyrke gendannes, når afspilningen pauser eller stopper. For Farve-, Farvetemperatur- og Scene-handlinger gendannes den tidligere farve også, når den kan aflæses; Sluk gendanner den tidligere strømtilstand. Hvis lysstyrken ikke kan aflæses fra enheden, bruges værdien "Gendan til" i reglen. Cloud-scener gendanner den lysstyrke, farve og strømtilstand, som Govee rapporterer. Cloud-farvetemperatur gendanner den rapporterede farve og strømtilstand.',
+                        'timeZone.label': 'Tidszone for reglernes tidsrum',
+                        'timeZone.description': 'Den tidszone, der bruges i hver regels indstilling "Kun i et tidsrum". Serverens lokale tid bruger Jellyfin-serverens ur; vælg din egen zone, for eksempel Europe/Copenhagen, når serveren kører i UTC eller en anden tidszone.',
+                        'timeZone.serverLocal': 'Serverens lokale tid (standard)',
                         'rules.title': 'Brugerregler',
                         'rules.description': 'Når en bruger afspiller (og ikke har pause), udfører reglen sin valgte handling. LAN-regler kan dæmpe, sætte farve, sætte farvetemperatur, bruge lokale scener eller slukke. Cloud-regler kan styre separate loftlys-zoner, blæserstrøm, farvetemperatur og Govee Home-scener. Hver regel kan valgfrit kun køre i et tidsrum på dagen; uden for det gendannes den tidligere tilstand. Når brugeren pauser eller stopper, gendannes den tidligere tilstand. Er flere brugere koblet til samme enhed, gendannes lyset først, når ingen af dem afspiller. Har en regel valgt en bestemt Jellyfin-enhed, reagerer reglen kun, når netop den klient afspiller.',
                         'rules.scan': 'Scan efter enheder',
@@ -616,7 +632,7 @@
                         'rule.timeWindowEnabled': 'Kun i et tidsrum',
                         'rule.activeFromLabel': 'Aktiv fra',
                         'rule.activeToLabel': 'Aktiv til',
-                        'rule.timeWindowDescription': 'Valgfrit. Bruger Jellyfin-serverens lokale tid. Starttiden er inkluderet, og sluttiden er ekskluderet. En starttid efter sluttiden spænder over midnat; ens start- og sluttid betyder hele dagen.',
+                        'rule.timeWindowDescription': 'Valgfrit. Bruger den valgte tidszone for tidsrum (serverens lokale tid som standard). Starttiden er inkluderet, og sluttiden er ekskluderet. En starttid efter sluttiden spænder over midnat; ens start- og sluttid betyder hele dagen.',
                         'rule.sceneLabel': 'Lokal scene',
                         'rule.sceneDescription': 'Der vises kun lokalt understøttede scener for den valgte Govee-enhed. Lokal sceneunderstøttelse er eksperimentel.',
                         'rule.sceneChoose': 'Vælg scene…',
@@ -811,6 +827,7 @@
                 var discoverButton = root.querySelector('#discoverButton');
                 var addRuleButton = root.querySelector('#addRuleButton');
                 var cloudApiKeyInput = root.querySelector('#GoveeCloudApiKey');
+                var timeZoneSelect = root.querySelector('#TimeWindowTimeZone');
                 var cloudStatus = root.querySelector('#cloudStatus');
                 var refreshCloudButton = root.querySelector('#refreshCloudButton');
 
@@ -878,6 +895,39 @@
                     option.value = value;
                     option.textContent = text;
                     select.appendChild(option);
+                }
+
+                function populateTimeZoneOptions() {
+                    if (!timeZoneSelect || timeZoneSelect.options.length > 0) {
+                        return;
+                    }
+
+                    addOption(timeZoneSelect, '', t('timeZone.serverLocal'));
+
+                    var zones = [];
+                    try {
+                        if (typeof Intl !== 'undefined' && typeof Intl.supportedValuesOf === 'function') {
+                            zones = Intl.supportedValuesOf('timeZone') || [];
+                        }
+                    } catch (error) {
+                        zones = [];
+                    }
+
+                    if (!zones.length) {
+                        zones = ['UTC', 'Europe/Copenhagen', 'Europe/London', 'Europe/Berlin', 'America/New_York'];
+                    }
+
+                    if (zones.indexOf('UTC') < 0) {
+                        zones.push('UTC');
+                    }
+
+                    if (zones.indexOf('Europe/Copenhagen') < 0) {
+                        zones.push('Europe/Copenhagen');
+                    }
+
+                    zones.slice().sort().forEach(function (zone) {
+                        addOption(timeZoneSelect, zone, zone);
+                    });
                 }
 
                 function sameIp(a, b) {
@@ -2682,6 +2732,15 @@
                     root.querySelector('#OnlyWhenLightIsOn').checked = config.OnlyWhenLightIsOn !== false;
                     root.querySelector('#RestorePreviousBrightness').checked = config.RestorePreviousBrightness !== false;
 
+                    populateTimeZoneOptions();
+                    if (timeZoneSelect) {
+                        var savedTimeZone = String(config.TimeWindowTimeZone || '').trim();
+                        if (savedTimeZone && !Array.prototype.some.call(timeZoneSelect.options, function (option) { return option.value === savedTimeZone; })) {
+                            addOption(timeZoneSelect, savedTimeZone, savedTimeZone);
+                        }
+                        timeZoneSelect.value = savedTimeZone;
+                    }
+
                     var cloudKey = String(config.CloudApiKey || '').trim();
                     if (cloudApiKeyInput) {
                         cloudApiKeyInput.value = cloudKey;
@@ -2966,6 +3025,7 @@
                         config.OnlyWhenLightIsOn = root.querySelector('#OnlyWhenLightIsOn').checked;
                         config.RestorePreviousBrightness = root.querySelector('#RestorePreviousBrightness').checked;
                         config.CloudApiKey = cloudApiKeyInput ? cloudApiKeyInput.value.trim() : '';
+                        config.TimeWindowTimeZone = timeZoneSelect ? timeZoneSelect.value : '';
                         config.Mappings = collected.mappings;
 
                         return ApiClient.updatePluginConfiguration(PLUGIN_ID, config);

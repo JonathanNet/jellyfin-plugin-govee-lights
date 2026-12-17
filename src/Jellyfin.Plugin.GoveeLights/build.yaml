@@ -1,7 +1,7 @@
 ---
 name: "Govee Lights"
 guid: "6f1c1a2e-4b0d-45c8-9e57-3e2d8a7b9c10"
-version: "1.5.0.0"
+version: "1.6.0.0"
 targetAbi: "12.0.0.0"
 framework: "net10.0"
 overview: "Playback-aware Govee LAN control with optional official Govee Cloud actions for Jellyfin 12."
@@ -20,15 +20,19 @@ description: >
   a Test rule button that applies a rule's current action briefly and always
   restores the previous state, so rules can be tested without starting
   playback. The plugin adds a GoveeLights entry in the left sidebar under
-  Plugins that opens the configuration page directly. The configuration page is
-  available in English and Danish.
+  Plugins that opens the configuration page directly. Time windows can use a
+  selected IANA time zone, with server local time as the default, so a UTC
+  server can schedule in local time. Rule state is read fresh before applying a
+  rule. The configuration page is available in English and Danish.
 category: "General"
 owner: "JonathanNet"
 artifacts:
   - "Jellyfin.Plugin.GoveeLights.dll"
 changelog: >
-  Adds GoveeLights to the Plugins section of Jellyfin's left admin sidebar. The
-  entry opens the plugin configuration page directly and uses a lightbulb icon.
-  The existing Govee Lights entry under Dashboard/Plugins and the
-  configuration route continue to work. Updates the English and Danish
-  documentation and screenshots.
+  Adds a "Time zone for rule time windows" setting. Rule windows default to
+  server local time, and can now use an IANA zone such as Europe/Copenhagen on
+  a UTC-hosted Jellyfin server. Rules now request a fresh device state before
+  applying instead of using the short state cache. When "Act only when the
+  light is on" is enabled, a LAN rule waits for a fresh status answer rather
+  than acting on a cached on state. Updates the English/Danish configuration
+  page, documentation and screenshots.

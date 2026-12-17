@@ -41,7 +41,7 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
     public override string Name => "Govee Lights";
 
     /// <inheritdoc />
-public override string Description => "Controls Govee lights over LAN while a selected Jellyfin user is playing, with optional Govee Cloud actions. LAN rules can dim, set color, set color temperature, activate local scenes, or turn off during an optional time-of-day window; each rule can be tested from the configuration page. The optional official Govee API adds cloud main/background/fan power, Govee Home scenes, and color temperature; cloud color-temperature and scene rules also respect a reported off main light. The GoveeLights entry in the admin sidebar under Plugins opens the configuration page directly. LAN is the default and requires no API key.";
+public override string Description => "Controls Govee lights over LAN while a selected Jellyfin user is playing, with optional Govee Cloud actions. LAN rules can dim, set color, set color temperature, activate local scenes, or turn off during an optional time-of-day window; each rule can be tested from the configuration page. Time windows can use a selected IANA time zone, with server local time as the default. Rule state is read fresh before a rule is applied. The optional official Govee API adds cloud main/background/fan power, Govee Home scenes, and color temperature; cloud color-temperature and scene rules also respect a reported off main light. The GoveeLights entry in the admin sidebar under Plugins opens the configuration page directly. LAN is the default and requires no API key.";
 
     /// <inheritdoc />
     public override Guid Id => PluginId;

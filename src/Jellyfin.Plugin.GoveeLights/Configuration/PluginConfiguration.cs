@@ -40,6 +40,12 @@ public class PluginConfiguration : BasePluginConfiguration
     public string CloudApiKey { get; set; } = string.Empty;
 
     /// <summary>
+    /// Gets or sets the IANA time-zone id used to evaluate rule time windows.
+    /// An empty value uses the Jellyfin server's local time zone.
+    /// </summary>
+    public string TimeWindowTimeZone { get; set; } = string.Empty;
+
+    /// <summary>
     /// Gets or sets the rules that connect Jellyfin users to Govee devices.
     /// </summary>
     public List<GoveeMapping> Mappings { get; set; } = [];
@@ -172,12 +178,14 @@ public class GoveeMapping
     public bool TimeWindowEnabled { get; set; }
 
     /// <summary>
-    /// Gets or sets the inclusive start of the active time window in HH:mm (24-hour, server local time).
+    /// Gets or sets the inclusive start of the active time window in HH:mm (24-hour,
+    /// using the configured time-window time zone or the server local time).
     /// </summary>
     public string ActiveFrom { get; set; } = "08:00";
 
     /// <summary>
-    /// Gets or sets the exclusive end of the active time window in HH:mm (24-hour, server local time).
+    /// Gets or sets the exclusive end of the active time window in HH:mm (24-hour,
+    /// using the configured time-window time zone or the server local time).
     /// A start time after the end time spans midnight. Equal start and end times mean all day.
     /// </summary>
     public string ActiveTo { get; set; } = "22:00";
