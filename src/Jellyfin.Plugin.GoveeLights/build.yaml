@@ -1,7 +1,7 @@
 ---
 name: "Govee Lights"
 guid: "6f1c1a2e-4b0d-45c8-9e57-3e2d8a7b9c10"
-version: "1.6.0.1"
+version: "1.6.1.0"
 targetAbi: "12.0.0.0"
 framework: "net10.0"
 overview: "Playback-aware Govee LAN control with optional official Govee Cloud actions for Jellyfin 12."
@@ -29,8 +29,10 @@ owner: "JonathanNet"
 artifacts:
   - "Jellyfin.Plugin.GoveeLights.dll"
 changelog: >
-  Refreshes the English and Danish configuration page with a modern card-based
-  design: hero header with live status badges and master switch, sleek toggle
-  switches, collapsible rule cards with live summaries and LAN/Cloud badges,
-  interactive brightness and Kelvin spectrum sliders, color quick presets,
-  API key show/hide toggle, and a sticky save bar with unsaved-changes state.
+  Redesigns the English and Danish configuration page with a modern visual
+  interface: compact Govee connection status bar with inline time zone and
+  collapsible settings/Cloud API drawer, clean rule overview list with live
+  orb previews, dedicated rule editor with clickable tile grids for Jellyfin
+  users (with avatars), clients (with last-seen status) and LAN/Cloud Govee
+  lights, plus a visual lighting mode and scene orb grid with 1-click local
+  and Govee Home scenes, brightness/Kelvin sliders and color swatches.

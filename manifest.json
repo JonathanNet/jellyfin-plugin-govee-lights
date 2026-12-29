@@ -9,6 +9,14 @@
         "imageUrl":  "https://raw.githubusercontent.com/JonathanNet/jellyfin-plugin-govee-lights/main/docs/govee-lights-banner.png",
         "versions":  [
                          {
+                             "version":  "1.6.1.0",
+                             "changelog":  "Redesigns the English and Danish configuration page with a modern visual interface: compact Govee connection status bar with inline time zone and collapsible settings/Cloud API drawer, clean rule overview list with live orb previews, dedicated rule editor with clickable tile grids for Jellyfin users (with avatars), clients (with last-seen status) and LAN/Cloud Govee lights, plus a visual lighting mode and scene orb grid with 1-click local and Govee Home scenes, brightness/Kelvin sliders and color swatches.",
+                             "targetAbi":  "12.0.0.0",
+                             "sourceUrl":  "https://raw.githubusercontent.com/JonathanNet/jellyfin-plugin-govee-lights/main/dist/Jellyfin.Plugin.GoveeLights_1.6.1.0.zip",
+                             "checksum":  "19af08df89864877b8802640d3eaa74a",
+                             "timestamp":  "2026-12-29T20:57:33Z"
+                         },
+                         {
                              "version":  "1.6.0.1",
                              "changelog":  "Refreshes the English and Danish configuration page with a modern card-based design: hero header with live status badges and master switch, sleek toggle switches, collapsible rule cards with live summaries and LAN/Cloud badges, interactive brightness and Kelvin spectrum sliders, color quick presets, API key show/hide toggle, and a sticky save bar with unsaved-changes state.",
                              "targetAbi":  "12.0.0.0",
