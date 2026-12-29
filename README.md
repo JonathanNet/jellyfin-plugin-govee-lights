@@ -70,7 +70,7 @@ Only needed if you want cloud actions. LAN rules keep working without them.
    ```
 
 3. Save and open the **Catalog** tab. **Govee Lights** appears under **General** with its own image.
-4. Install version `1.6.0.0` and restart Jellyfin when prompted.
+4. Install version `1.6.0.1` and restart Jellyfin when prompted.
 
 The repository files are served from the public GitHub repository [JonathanNet/jellyfin-plugin-govee-lights](https://github.com/JonathanNet/jellyfin-plugin-govee-lights). Jellyfin must be able to reach `raw.githubusercontent.com`.
 
@@ -83,7 +83,7 @@ After restarting, open **GoveeLights** in the left sidebar under **Plugins**.
    - Windows (installer): `C:\ProgramData\Jellyfin\Server\plugins\`
    - Linux (package): `/var/lib/jellyfin/plugins/`
    - Docker: `/config/plugins/`
-3. Create the folder `plugins/Govee Lights` if it does not exist, then extract the **contents** of `Jellyfin.Plugin.GoveeLights_1.6.0.0.zip` into that folder so the path becomes:
+3. Create the folder `plugins/Govee Lights` if it does not exist, then extract the **contents** of `Jellyfin.Plugin.GoveeLights_1.6.0.1.zip` into that folder so the path becomes:
 
    ```text
    plugins/Govee Lights/Jellyfin.Plugin.GoveeLights.dll
@@ -472,7 +472,7 @@ Kun nødvendigt, hvis du vil bruge cloud-handlinger. LAN-regler virker fortsat u
    ```
 
 3. Gem, og åbn fanen **Catalog**. **Govee Lights** vises under **General** med sit eget billede.
-4. Installer version `1.6.0.0`, og genstart Jellyfin, når du bliver bedt om det.
+4. Installer version `1.6.0.1`, og genstart Jellyfin, når du bliver bedt om det.
 
 Repository-filerne ligger i det offentlige GitHub-repository [JonathanNet/jellyfin-plugin-govee-lights](https://github.com/JonathanNet/jellyfin-plugin-govee-lights). Jellyfin skal kunne nå `raw.githubusercontent.com`.
 
@@ -485,7 +485,7 @@ Efter genstart åbnes **GoveeLights** i venstre sidebjælke under **Plugins**.
    - Windows (installer): `C:\ProgramData\Jellyfin\Server\plugins\`
    - Linux (pakke): `/var/lib/jellyfin/plugins/`
    - Docker: `/config/plugins/`
-3. Opret mappen `plugins/Govee Lights`, hvis den ikke findes, og udpak **indholdet** af `Jellyfin.Plugin.GoveeLights_1.6.0.0.zip` i mappen, så stien bliver:
+3. Opret mappen `plugins/Govee Lights`, hvis den ikke findes, og udpak **indholdet** af `Jellyfin.Plugin.GoveeLights_1.6.0.1.zip` i mappen, så stien bliver:
 
    ```text
    plugins/Govee Lights/Jellyfin.Plugin.GoveeLights.dll

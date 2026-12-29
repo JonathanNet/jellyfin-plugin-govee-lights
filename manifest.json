@@ -9,6 +9,14 @@
         "imageUrl":  "https://raw.githubusercontent.com/JonathanNet/jellyfin-plugin-govee-lights/main/docs/govee-lights-banner.png",
         "versions":  [
                          {
+                             "version":  "1.6.0.1",
+                             "changelog":  "Refreshes the English and Danish configuration page with a modern card-based design: hero header with live status badges and master switch, sleek toggle switches, collapsible rule cards with live summaries and LAN/Cloud badges, interactive brightness and Kelvin spectrum sliders, color quick presets, API key show/hide toggle, and a sticky save bar with unsaved-changes state.",
+                             "targetAbi":  "12.0.0.0",
+                             "sourceUrl":  "https://raw.githubusercontent.com/JonathanNet/jellyfin-plugin-govee-lights/main/dist/Jellyfin.Plugin.GoveeLights_1.6.0.1.zip",
+                             "checksum":  "ff163f7cd3b12a413cf1f0b15f48c187",
+                             "timestamp":  "2026-12-29T20:35:38Z"
+                         },
+                         {
                              "version":  "1.6.0.0",
                              "changelog":  "Adds a \"Time zone for rule time windows\" setting. Rule windows default to server local time, and can now use an IANA zone such as Europe/Copenhagen on a UTC-hosted Jellyfin server. Rules now request a fresh device state before applying instead of using the short state cache. When \"Act only when the light is on\" is enabled, a LAN rule waits for a fresh status answer rather than acting on a cached on state. Updates the English/Danish configuration page, documentation and screenshots.",
                              "targetAbi":  "12.0.0.0",
